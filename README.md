@@ -8,7 +8,7 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `kernel-uapi-headers.tar.gz` | ci.android.com build 13847919 `kernel_aarch64/kernel-uapi-headers.tar.gz` |
 | `dtb/mt6789.dtb` | stock `vendor_boot.img` dtb |
 | `dtbo.img` | stock `dtbo.img` |
-| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery) |
+| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery); `panel-n6-41/42` have the B109 LHBM wake fix applied (`modules/panel_lhbm/`, see its README) |
 | `vendor_ramdisk/{xiaomi,switch_class,ft3683g,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
 
 vendor_dlkm, system_dlkm and odm_dlkm are not here: the device tree ships the stock partition images
