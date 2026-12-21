@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch stock panel_n6_41/n6_42 vendor_ramdisk modules (B109).
+"""Patch stock panel_n6_41/n6_42 vendor_ramdisk modules (B109, B115).
 
 Symptom: waking the screen with the fingerprint reader sometimes leaves it black
 while touch works.  lcm_setbacklight_cmdq(level=0) on screen-off overwrote
@@ -7,9 +7,15 @@ last_bl_level=0; on wake the mi_disp LHBM FOD thread runs panel_set_lhbm_fod()
 before the backlight update and sends local_hbm_normal_off with brightness 0
 (0x51 0x00 0x00), which wins over the following 0x51 <brightness> command.
 
-Fix: in lcm_setbacklight_cmdq do not overwrite last_bl_level with 0, so
+Fix (B109): in lcm_setbacklight_cmdq do not overwrite last_bl_level with 0, so
 panel_set_lhbm_fod uses the last non-zero brightness during the wake race.
 (Both the normal and the lhbm_flag/calibration skip path share this store.)
+
+Second bug (B115, n6-42 only): with last_bl_level > 326 panel_set_lhbm_fod
+takes the lhbm_enter_1200nit_max branch, which never sends the 0x51 local-HBM
+enable command, so the fingerprint area stays dark and the HAL fails with
+GF_ERROR_PREPROCESS_FAILED.  Force the normal white branch (0x51 + full table)
+for every brightness.
 
 Usage: patch_panel.py <stock-modules-dir> <output-dir>
 """
@@ -23,14 +29,15 @@ ORIG_SHA256 = {
 }
 PATCHED_SHA256 = {
     'panel-n6-41-02-0b-dsc-vdo.ko': '5da6f9328bf17fb944d0a4743b3c28db6d31b8c05fbfd865ed4a18cd88b7b09b',
-    'panel-n6-42-0d-0a-dsc-vdo.ko': '5212ea73cbdf7c644f90c5333e83d63620ce5256f6aa12ef3b7768377a0f4b74',
+    'panel-n6-42-0d-0a-dsc-vdo.ko': '94e25232e24d8136c56177e2decee08153413268e61313ceb2db7a3a6c0f80a7',
 }
 # Symbol offsets in .text (from nm / llvm-objdump):
 # S = lcm_setbacklight_cmdq success path (mov w0,wzr; str w19,[x24]; b epilogue)
 #     S+12 is start of the skip/printk block; skip branches target S+12.
 CONF = {
     'panel-n6-41-02-0b-dsc-vdo.ko': dict(S=0x1d14, EPI=0x1c6c, skip1=0x1cc4, skip2=0x1cd4),
-    'panel-n6-42-0d-0a-dsc-vdo.ko': dict(S=0x1c20, EPI=0x1b78, skip1=0x1bd0, skip2=0x1be0),
+    'panel-n6-42-0d-0a-dsc-vdo.ko': dict(S=0x1c20, EPI=0x1b78, skip1=0x1bd0, skip2=0x1be0,
+                                       fod_branch=0x2b20, fod_else=0x2bf0),
 }
 
 
@@ -117,6 +124,11 @@ def patch(path, out, name, expected_sha256):
             struct.pack_into('<QQq', data, off, r_offset, sym << 32, 0)  # R_AARCH64_NONE
             found = True
     assert found
+
+    if 'fod_branch' in c:
+        br = c['fod_branch']
+        assert get_insn(br) == 0x5400068b, hex(get_insn(br))  # b.lt fod_else (bl < 327)
+        put_insn(br, enc_b(br, c['fod_else']))  # always take the 0x51 white branch
 
     out_sha = hashlib.sha256(data).hexdigest()
     assert out_sha == PATCHED_SHA256[name], f'{name}: unexpected output sha256 {out_sha}'

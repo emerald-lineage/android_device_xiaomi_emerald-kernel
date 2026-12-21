@@ -1,4 +1,4 @@
-# panel-n6-41/n6-42 LHBM fix (B109)
+# panel-n6-41/n6-42 LHBM fixes (B109, B115)
 
 Stock `vendor_ramdisk/panel-n6-41-02-0b-dsc-vdo.ko` and `panel-n6-42-0d-0a-dsc-vdo.ko`
 are binary-patched in place (stock originals remain in git history).
@@ -19,8 +19,17 @@ the last non-zero brightness across screen-off, and the wake LHBM-off sequence s
 previous (correct) brightness. `panel_set_lhbm_fod` and all other code/data are unchanged;
 the dropped skip-printk block's relocation is turned into `R_AARCH64_NONE`.
 
+**Second fix (B115, n6-42 only):** with `last_bl_level > 326` (`normal_max_bl`)
+`panel_set_lhbm_fod()` took the `bl_level > normal_max_bl` branch and sent
+`lhbm_enter_1200nit_max` — five DDIC commands **without** the `0x51 01 47` local-HBM
+enable command, so the fingerprint area stayed dark and the HAL returned
+`GF_ERROR_PREPROCESS_FAILED` (works only when the screen went off below ~8% brightness;
+the n6-41 code always uses the white branch). Patch: turn the `cmp w19,#0x147; b.lt`
+at `0x2b20` into an unconditional `b` to the `0x51` + `local_hbm_normal_white_1200nit`
+path, so FOD always enables local HBM.
+
 `patch_panel.py` reproduces the patched modules from the stock originals and verifies
-sha256 (n6-41 `da483dc9…` -> `5da6f932…`, n6-42 `dcab4fb5…` -> `5212ea73…`):
+sha256 (n6-41 `da483dc9…` -> `5da6f932…`, n6-42 `dcab4fb5…` -> `94e25232…`):
 
     python3 patch_panel.py <dir with stock .ko> <output dir>
 
