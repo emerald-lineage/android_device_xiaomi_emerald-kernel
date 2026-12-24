@@ -600,11 +600,12 @@ static bool fts_fwupg_check_fw_valid(void)
 static bool fts_fwupg_check_state(
     struct fts_upgrade *upg, enum FW_STATUS rstate)
 {
+    int ret = 0;
     int i = 0;
     enum FW_STATUS cstate = FTS_RUN_IN_ERROR;
 
     for (i = 0; i < FTS_UPGRADE_LOOP; i++) {
-        fts_fwupg_get_boot_state(upg, &cstate);
+        ret = fts_fwupg_get_boot_state(upg, &cstate);
         /* FTS_DEBUG("fw state=%d, retries=%d", cstate, i); */
         if (cstate == rstate)
             return true;
@@ -710,6 +711,7 @@ static bool fts_fwupg_check_flash_status(
     int retries,
     int retries_delay)
 {
+    int ret = 0;
     int i = 0;
     u8 cmd = 0;
     u8 val[FTS_CMD_FLASH_STATUS_LEN] = { 0 };
@@ -717,7 +719,7 @@ static bool fts_fwupg_check_flash_status(
 
     for (i = 0; i < retries; i++) {
         cmd = FTS_CMD_FLASH_STATUS;
-        fts_read(&cmd , 1, val, FTS_CMD_FLASH_STATUS_LEN);
+        ret = fts_read(&cmd , 1, val, FTS_CMD_FLASH_STATUS_LEN);
         read_status = (((u16)val[0]) << 8) + val[1];
         if (flash_status == read_status) {
             /* FTS_DEBUG("[UPGRADE]flash status ok"); */
@@ -1260,13 +1262,6 @@ int fts_upgrade_bin(char *fw_name, bool force)
         return -EINVAL;
     }
 
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    if (upg->ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, no need to upgrade again");
-        return -EINVAL;
-    }
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     upg->ts_data->fw_loading = 1;
     fts_irq_disable();
     fts_esdcheck_switch(upg->ts_data, DISABLE);
@@ -1300,12 +1295,13 @@ int fts_upgrade_bin(char *fw_name, bool force)
             FTS_INFO("upgrade function is null, no upgrade");
         }
     }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
+
     if (ret < 0) {
         FTS_ERROR("upgrade fw bin failed");
+        fts_fwupg_reset_in_boot();
         goto err_bin;
     }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
+
     FTS_INFO("upgrade fw bin success");
     ret = 0;
 
@@ -1784,15 +1780,13 @@ int fts_fwupg_upgrade(struct fts_upgrade *upg)
             FTS_INFO("upgrade fw app(times:%d)", upgrade_count);
             if (upg->func->upgrade) {
                 ret = upg->func->upgrade(upg->fw, upg->fw_length);
-                /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
                 if (ret < 0) {
-                    FTS_ERROR("fw upgrade fail, enter retry!");
+                    fts_fwupg_reset_in_boot();
                 } else {
                     fts_fwupg_get_ver_in_tp(&ver);
                     FTS_INFO("success upgrade to fw version %02x", ver);
                     break;
                 }
-                /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
             } else {
                 FTS_ERROR("upgrade func/upgrade is null, return immediately");
                 ret = -ENODATA;
@@ -2108,15 +2102,16 @@ static void fts_fwupg_work(struct work_struct *work)
         return;
     }
     /* N6 code for HQ-301696 by liaoxianguo at 2023/8/25 end */
-    /*O6 code for HQ-443403 by xiongdejun at 2025/1/9 start*/
+    upg->ts_data->fw_loading = 1;
+    fts_irq_disable();
+    fts_esdcheck_switch(upg->ts_data, DISABLE);
+
+    /*N6 code for HQ-322876 by dingying at 2023/08/29 start*/
     ret = fts_init_lockdown_info(upg->ts_data->lockdown_info);
     if (ret) {
         FTS_ERROR("init lockdown info fail!");
     }
-    /*O6 code for HQ-443403 by xiongdejun at 2025/1/9 end*/
-    upg->ts_data->fw_loading = 1;
-    fts_irq_disable();
-    fts_esdcheck_switch(upg->ts_data, DISABLE);
+    /*N6 code for HQ-322876 by dingying at 2023/08/29 start*/
 
     /* get fw */
     ret = fts_fwupg_get_fw_file(upg);
@@ -2234,7 +2229,7 @@ static int32_t fts_tp_info_show(struct seq_file *m, void *v)
                 FTS_ERROR("Read fw version failed");
                 return ret;
         }
-        seq_printf(m, "[Vendor]:Tianma [TP-IC]:FT3683G [FW]:0x%x\n", fw_version);
+        seq_printf(m, "[Vendor]:Huaxing [TP-IC]:FT3683G [FW]:0x%x\n", fw_version);
         return 0;
 }
 static int32_t fts_tp_info_open(struct inode *inode, struct file *file)
@@ -2279,7 +2274,7 @@ int fts_hw_info_add(struct fts_ts_data *ts_data)
         return ret;
     }
     FTS_INFO("read FW version:0x%02x", fw_version);
-    sprintf(tp_version_info, "[Vendor]Tianma [TP-IC]:FT3683G [FW]0x%x\n", fw_version);
+    sprintf(tp_version_info, "[Vendor]Huaxing [TP-IC]:FT3683G [FW]0x%x\n", fw_version);
     hq_regiser_hw_info(HWID_CTP, tp_version_info);
     return 0;
 }
@@ -2291,13 +2286,7 @@ int lct_get_lockdown_info(void)
     int ret = 0;
     uint8_t tp_lockdown_info_buf[64] = {0};
     u8 lockdown_values[8] = {0};
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    struct fts_ts_data *ts_data = fts_data;
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, can't read lockdown");
-        return -EINVAL;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
+
     ret = fts_flash_read(0x3f000, lockdown_values, 8);
     if (ret)
         FTS_ERROR("lockdown info read error");
@@ -2305,7 +2294,7 @@ int lct_get_lockdown_info(void)
             lockdown_values[0], lockdown_values[1], lockdown_values[2], lockdown_values[3],
             lockdown_values[4], lockdown_values[5], lockdown_values[6], lockdown_values[7]);
 
-    strncpy(fts_data->fts_lockdowninfo, tp_lockdown_info_buf, 64);
+    strscpy(fts_data->fts_lockdowninfo, tp_lockdown_info_buf, 64);
     return 0;
 }
 #endif

@@ -302,9 +302,7 @@
  * You should rename fw to "focaltech_ts_fw_tianma", and push it into
  * etc/firmware or by customers
  */
-/*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 start*/
-#define FTS_MODULE_NAME                         "tianma"
-/*O6 code for HQ-437782 by liaoxianguo at 2024/1/17 end*/
+#define FTS_MODULE_NAME                         "huaxing"
 #define FTS_MODULE2_NAME                        ""
 #define FTS_MODULE3_NAME                        ""
 

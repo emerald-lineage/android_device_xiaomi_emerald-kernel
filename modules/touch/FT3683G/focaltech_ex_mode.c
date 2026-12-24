@@ -35,8 +35,8 @@
 #include "focaltech_core.h"
 /*N6 code for HQ-304445 charge_mode&earphone_mode by dingying at 2023/07/24 start*/
 #include "mtk_charger.h"
-//#include "mtk_battery.h"
-#include "inc/tcpci_typec.h"
+#include "mtk_battery.h"
+#include "tcpci_typec.h"
 #include <linux/power_supply.h>
 #include <linux/switch.h>
 /*N6 code for HQ-304445 charge_mode&earphone_mode by dingying at 2023/07/24 end*/

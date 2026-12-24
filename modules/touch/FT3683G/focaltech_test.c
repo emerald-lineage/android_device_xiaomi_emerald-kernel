@@ -353,15 +353,6 @@ int enter_factory_mode(void)
     int i = 0;
     int j = 0;
 
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    struct fts_ts_data *ts_data = fts_data;
-
-    if (ts_data->fw_loading) {
-       FTS_INFO("fw upgrade in process, can't enter factory mode");
-       return -EIO;
-   }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     ret = fts_test_read_reg(DEVIDE_MODE_ADDR, &mode);
     if ((ret >= 0) && (0x40 == mode))
         return 0;
@@ -1600,7 +1591,7 @@ void fts_test_save_data(char *name, int code, int *data, int datacnt,
         return ;
     }
 
-    strncpy(info->name, name, TEST_ITEM_NAME_MAX - 1);
+    strscpy(info->name, name, TEST_ITEM_NAME_MAX - 1);
     info->code = code;
     info->mc_sc = mc_sc;
     info->key_support = key;
@@ -2184,20 +2175,12 @@ static int fts_test_start(void)
 static int fts_test_entry(char *ini_file_name)
 {
     int ret = 0;
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    struct fts_ts_data *ts_data = fts_data;
+
     /*N6 code for HQ-302302 ITO by dingying at 2023/07/10 start*/
     ito_test_status = 0;
     /*N6 code for HQ-302302 ITO by dingying at 2023/07/10 end*/
 
     /* test initialize */
-
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, can't test");
-        return 0;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     ret = fts_test_main_init();
     if (ret < 0) {
         FTS_TEST_ERROR("fts_test_main_init fail");
@@ -2490,14 +2473,16 @@ static int fts_ito_test_show(struct seq_file *file, void *data)
     else
         test_result_bmp[NOISE_DATA] = 'F';
     seq_printf(file, "%s\n", fts_ftest->csv_file_buf);
-/*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 start*/
+/* N6 code for HQ-301654 by dingying at 2023/07/20 start */
+/* N6 code for HQ-302343 by dingying at 2023/08/10 start */
     seq_printf(file, "0%c-1%c-2%c-3%c-4%c\n",
         test_result_bmp[I2C_COMMUNICATION],
         test_result_bmp[RAWDATA],
         test_result_bmp[OPEN_DATA],
         test_result_bmp[SHORT_DATA],
         test_result_bmp[NOISE_DATA]);
-/*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 end*/
+/* N6 code for HQ-302343 by dingying at 2023/08/10 end */
+/* N6 code for HQ-301654 by dingying at 2023/07/20 start */
     return 0;
 }
 
@@ -2509,9 +2494,7 @@ static int fts_ito_test_open(struct inode *inode, struct file *file)
     int i = 0;
     int ret = 0;
     memset(fwname, 0, sizeof(fwname));
-    /*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 start*/
-    sprintf(fwname, "focaltech_mp_fw_tianma.ini");
-    /*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 end*/
+    sprintf(fwname, "focaltech_mp_fw_huaxin.ini");
     FTS_TEST_DBG("fwname:%s.", fwname);
     for (i = FTS_ENTER_FACTORY_MODE ; i <= FTS_SHORT_CIRCUIT_TEST;  i++)
         fts_ftest->test_item[i].testresult = RESULT_NULL;
@@ -2645,9 +2628,7 @@ static ssize_t fts_tp_selftest_write(struct file *file, const char __user *buf,
     int ret = 0;
     int tp_selftest_type = 0;
     char tmp[FILE_NAME_LENGTH] = { 0 };
-    /*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 start*/
-    char fwname[FILE_NAME_LENGTH] = "focaltech_mp_fw_tianma.ini";
-    /*O6 code for HQ-437772 by liaoxianguo at 2024/1/17 end*/
+    char fwname[FILE_NAME_LENGTH] = "focaltech_mp_fw_huaxin.ini";
     struct fts_ts_data *ts_data = fts_ftest->ts_data;
     struct input_dev *input_dev = ts_data->input_dev;
 

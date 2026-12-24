@@ -60,7 +60,7 @@
 
 /*N6 code for HQ-302671 by dingying at 2023/08/08 start*/
 static struct xiaomi_touch_interface xiaomi_touch_interfaces;
-#include "focaltech_mi_custom.h"
+#include "focaltech_mi_custom.c"
 /*N6 code for HQ-302671 by dingying at 2023/08/08 end*/
 
 /*****************************************************************************
@@ -88,9 +88,7 @@ extern void fts_extra_proc_deinit(void);
 /*****************************************************************************
 * Static function prototypes
 *****************************************************************************/
-#if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
 static int fts_ts_suspend(struct device *dev);
-#endif
 static int fts_ts_resume(struct device *dev);
 /* N6 code for HQ-304378 by zhangyundan at 2023/07/12 start */
 int fts_gestures_status = 0;
@@ -104,36 +102,6 @@ static void fts_palm_mode_recovery(struct fts_ts_data *ts_data);
 /*N6 code for HQ-302671 by dingying at 2023/08/08 start*/
 static void fts_game_mode_recovery(struct fts_ts_data *ts_data);
 /*N6 code for HQ-302671 by dingying at 2023/08/08 end*/
-
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-static void focal_touch_dfs_test(int value)
-{
-    switch(value){
-        case TOUCH_EVENT_TRANSFER_ERR:
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_TRANSFER_ERR, 0, "TpTransferErr", "focal", -1);
-            break;
-        case TOUCH_EVENT_FWLOAD_ERR:
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_FWLOAD_ERR, 0, "TpFirmwareLoadFail", "focal", -1);
-            break;
-        case TOUCH_EVENT_PARAM_ERR:
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_PARAM_ERR, 0, "TpParamParseFail", "focal", ERROR_REGULATOR_INIT);
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_PARAM_ERR, 0, "TpParamParseFail", "focal", ERROR_REGULATOR_INIT);
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_PARAM_ERR, 0, "TpParamParseFail", "focal", ERROR_GPIO_REQUEST);
-            break;
-        case TOUCH_EVENT_OPENTEST_FAIL:
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_OPENTEST_FAIL, 0, "TpOpenTestFail", "focal", 0);
-            break;
-        case TOUCH_EVENT_SHORTTEST_FAIL:
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_SHORTTEST_FAIL, 0, "TpShortTestFail", "focal", 0);
-            break;
-        default:
-            FTS_ERROR("don't support touch dfs test");
-            break;
-    }
-}
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
 
 int fts_check_cid(struct fts_ts_data *ts_data, u8 id_h)
 {
@@ -214,15 +182,7 @@ void fts_tp_state_recovery(struct fts_ts_data *ts_data)
 
 int fts_reset_proc(int hdelayms)
 {
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    struct fts_ts_data *ts_data = fts_data;
     FTS_DEBUG("tp reset");
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, can't reset");
-        return -EINVAL;
-    }
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     /* N6 code for HQ-301696 by liaoxianguo at 2023/8/25 start */
     fts_write_reg(FTS_REG_IDE_PARA_STATUS, FTS_REG_IDE_PARA_STATUS_EN);
     msleep(20);
@@ -1653,21 +1613,15 @@ static int fts_power_source_ctrl(struct fts_ts_data *ts_data, int enable)
         if (ts_data->power_disabled) {
             FTS_DEBUG("regulator enable !");
 
+            /* N6 code for HQ-301696 by liaoxianguo at 2023/8/25 start */
             FTS_DEBUG("ts_data->pdata->avdd_gpio=%d", ts_data->pdata->avdd_gpio);
             gpio_direction_output(ts_data->pdata->avdd_gpio, 1);
             FTS_DEBUG("ts_data->pdata->iovdd_gpio=%d", ts_data->pdata->iovdd_gpio);
             gpio_direction_output(ts_data->pdata->iovdd_gpio, 1);
-            /*O6 code for HQ-437781 by xiongdejun at 2025/1/8 start*/
-            mdelay(1);
-            gpio_direction_output(ts_data->pdata->avdd_gpio, 0);
-            gpio_direction_output(ts_data->pdata->iovdd_gpio, 0);
-            mdelay(5);
-            gpio_direction_output(ts_data->pdata->avdd_gpio, 1);
-            udelay(1500);
-            gpio_direction_output(ts_data->pdata->iovdd_gpio, 1);
-            /*O6 code for HQ-437781 by xiongdejun at 2025/1/8 end*/
             msleep(1);
             gpio_direction_output(ts_data->pdata->reset_gpio,1);
+            /* N6 code for HQ-301696 by liaoxianguo at 2023/8/25 end */
+
             /*
             ret = regulator_enable(ts_data->vdd);
             if (ret) {
@@ -2072,7 +2026,6 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
     return 0;
 }
 
-#if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
 static int fts_ts_suspend(struct device *dev)
 {
     int ret = 0;
@@ -2196,7 +2149,6 @@ static int fts_ts_suspend(struct device *dev)
     FTS_FUNC_EXIT();
     return 0;
 }
-#endif
 
 static int fts_ts_resume(struct device *dev)
 {
@@ -2219,12 +2171,6 @@ static int fts_ts_resume(struct device *dev)
         return 0;
     }
 
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, do nothing");
-        return 0;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
 
     ts_data->suspended = false;
 /* N6 code for HQ-310178 by zhangyundan at 2023/08/02 start */
@@ -2474,6 +2420,7 @@ static void fts_palm_mode_recovery(struct fts_ts_data *ts_data)
 
 static int fts_notifier_callback_exit(struct fts_ts_data *ts_data)
 {
+    int ret = 0;
     FTS_FUNC_ENTER();
 /*
 #if IS_ENABLED(CONFIG_DRM)
@@ -2490,8 +2437,6 @@ static int fts_notifier_callback_exit(struct fts_ts_data *ts_data)
         FTS_ERROR("[FB]Error occurred while unregistering fb_notifier.");
 #endif //CONFIG_DRM*/
 #if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
-    int ret = 0;
-
     ret = mi_disp_unregister_client(&ts_data->fb_notif);
     if (ret) {
         FTS_ERROR("[FB]Unable to unregister fb_notifier: %d", ret);
@@ -2535,10 +2480,8 @@ static int fts_fod_test_store(int value)
 void fts_update_gesture_state(struct fts_ts_data *ts_data, int bit, bool enable)
 {
     u8 cmd_shift = 0;
-/*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 start*/
-    if (bit == GESTURE_AOD || bit == GESTURE_FOD || bit == GESTURE_DOUBLETAP)
-        cmd_shift = bit;
-/*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 end*/
+    if (bit == GESTURE_AOD)
+        cmd_shift = FTS_GESTURE_AOD;
     mutex_lock(&ts_data->input_dev->mutex);
     if (enable) {
         ts_data->gesture_status |= 1 << bit;
@@ -2571,39 +2514,27 @@ static int fts_set_cur_value(int mode, int value)
         FTS_ERROR("mode is error:%d", mode);
         return -EINVAL;
     }
-/*O6 code for HQ-437764 by xiongdejun at 2024/12/18 start*/
-    if (mode == Touch_Doubletap_Mode && value >= 0) {
-        FTS_INFO("Mode:Ddoubletap  status = %d", value);
-        fts_data->double_click = value != 0 ? true : false;
-        fts_data->gesture_support = value != 0 ? true : false;
-        fts_update_gesture_state(fts_data, GESTURE_DOUBLETAP, value != 0 ? true : false);
-        return 0;
-    }
-/*O6 code for HQ-437764 by xiongdejun at 2024/12/18 end*/
     if (mode == Touch_Aod_Enable && value >= 0) {
         FTS_INFO("Mode:AOD  aod_status = %d", value);
         fts_update_gesture_state(fts_data, GESTURE_AOD, value != 0 ? true : false);
         return 0;
     }
-/*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 start*/
+/* N6 code for HQ-310178 by zhangyundan at 2023/08/02 start */
     if (mode == Touch_Fod_Enable && value >=0){
         FTS_INFO("Mode:FOD  fod_status = %d",value);
         fts_data->fod_status = value;
-        fts_update_gesture_state(fts_data, GESTURE_FOD, value != 0 ? true : false);
+/* N6 code for HQ-334004 by liaoxianguo at 2023/10/28 start */
+        fts_data->gesture_support = 1;
         if (!fts_data->finger_in_fod && fts_data->fod_status == 0) {
             fts_fod_reg_write(FTS_REG_GESTURE_FOD_ON, false);
         }
-        if (fts_data->fod_status != 0 && fts_data->fod_status != -1) {
-            if (fts_data->suspended) {
-                fts_reset_proc(50);
-                msleep(100);
-                fts_irq_enable();
-            }
+        if (fts_data->fod_status == 1 || fts_data->fod_status == 2) {
             fts_fod_recovery();
         }
+/* N6 code for HQ-334004 by liaoxianguo at 2023/10/28 end */
         return 0;
     }
-/*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 end*/
+/* N6 code for HQ-310178 by zhangyundan at 2023/08/02 end */
 /*N6 code for HQ-302671 by dingying at 2023/08/08 start*/
     if (mode == Touch_Expert_Mode) {
         FTS_INFO("Enter Mode:Expert_Mode");
@@ -2636,43 +2567,6 @@ static int fts_set_cur_value(int mode, int value)
     return 0;
 }
 
-/*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 start*/
-static int fts_set_mode_long_value(int mode, int len, int *buf)
-{
-	int i = 0;
-	int customize = FTS_CUST_EDGE_MIN;
-	if (len <= 0)
-		return -EIO;
-	FTS_INFO("enter set_mode_long : %s, mode: %d, len: %d\n",__func__, mode, len);
-	mutex_lock(&fts_data->report_mutex);
-	xiaomi_touch_interfaces.long_mode_len = len;
-	for (i = 0; i < len; i++) {
-		xiaomi_touch_interfaces.long_mode_value[i] = buf[i];
-	}
-	for (i = 0; i < len; i = i + 8) {
-		if (i == FTS_SET_LONG_VALUE) { //defult
-			if (xiaomi_touch_interfaces.long_mode_value[i + 4] == FTS_EDGE_FILTER_DEF) {  //defult
-				fts_write_reg(FTS_NOMAL_EDGE_FILTER_LEVEL, FTS_NOMAL_EDGE_DEF_CMD);
-				FTS_INFO("fts_set_mode_long_value is defult");
-			} else if (xiaomi_touch_interfaces.long_mode_value[i + 4] == FTS_EDGE_FILTER_STRONG) {  //strong
-				fts_write_reg(FTS_NOMAL_EDGE_FILTER_LEVEL, FTS_NOMAL_EDGE_STRONG_CMD);
-				FTS_INFO("fts_set_mode_long_value is strong");
-			} else if (xiaomi_touch_interfaces.long_mode_value[i + 4] == FTS_EDGE_FILTER_WEAK) {  //weak
-				fts_write_reg(FTS_NOMAL_EDGE_FILTER_LEVEL, FTS_NOMAL_EDGE_WEAK_CMD);
-				FTS_INFO("fts_set_mode_long_value is weak");
-			} else {  //Customize
-				fts_write_reg(FTS_NOMAL_EDGE_FILTER_LEVEL, FTS_NOMAL_EDGE_CUST_CMD);
-				customize = xiaomi_touch_interfaces.long_mode_value[i + 4];
-				fts_write_reg(FTS_NOMAL_CUST_FILTER_LEVEL, customize);
-				FTS_INFO("fts_set_mode_long_value is Customize = %d", customize);
-			}
-		}
-	}
-	mutex_unlock(&fts_data->report_mutex);
-	return 0;
-}
-/*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 end*/
-
 /* N6 code for HQ-304124  by dingying at 2023/07/26 start */
 
 static void fts_init_xiaomi_touchfeature(struct fts_ts_data *ts_data)
@@ -2686,14 +2580,6 @@ static void fts_init_xiaomi_touchfeature(struct fts_ts_data *ts_data)
     xiaomi_touch_interfaces.getModeValue = fts_get_mode_value;
     xiaomi_touch_interfaces.resetMode = fts_reset_mode;
     xiaomi_touch_interfaces.getModeAll = fts_get_mode_all;
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-	xiaomi_touch_interfaces.touch_dfs_test = focal_touch_dfs_test;
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/6/27 end*/
-    /*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 start*/
-    xiaomi_touch_interfaces.setModeLongValue = fts_set_mode_long_value;
-    /*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 end*/
     xiaomi_touch_interfaces.touch_edge_mode_set = fts_touch_edge_mode_set;
     fts_init_touchmode_data(ts_data);
     /*N6 code for HQ-302671 by dingying at 2023/08/08 end*/
@@ -2729,12 +2615,7 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 
     ret = fts_parse_dt(ts_data->dev, ts_data->pdata);
     if (ret) {
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-        xiaomi_touch_mievent_report_int(TOUCH_EVENT_PARAM_ERR, 0, "TpParamParseFail", "focal", ERROR_DTS_PARSE);
-#endif
-        FTS_ERROR("[DIS-TF-TOUCH] device-tree parse fail");
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
+        FTS_ERROR("device-tree parse fail");
     }
 
     ts_data->ts_workqueue = create_singlethread_workqueue("fts_wq");
@@ -2771,12 +2652,7 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 
     ret = fts_gpio_configure(ts_data);
     if (ret) {
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-        FTS_ERROR("[DIS-TF-TOUCH] configure the gpios fail");
-#if IS_ENABLED(CONFIG_MIEV)
-        xiaomi_touch_mievent_report_int(TOUCH_EVENT_PARAM_ERR, 0, "TpParamParseFail", "focal", ERROR_GPIO_REQUEST);
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
+        FTS_ERROR("configure the gpios fail");
         goto err_gpio_config;
     }
 
@@ -2800,12 +2676,7 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 
     ret = fts_get_ic_information(ts_data);
     if (ret) {
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-        xiaomi_touch_mievent_report_int(TOUCH_EVENT_TRANSFER_ERR, 0, "TpTransferErr", "focal", ERROR_REGULATOR_INIT);
-#endif
-        FTS_ERROR("[DIS-TF-TOUCH] not focal IC, unregister driver");
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
+        FTS_ERROR("not focal IC, unregister driver");
         goto err_irq_req;
     }
 
@@ -2852,12 +2723,7 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 
     ret = fts_fwupg_init(ts_data);
     if (ret) {
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-        FTS_ERROR("[DIS-TF-TOUCH] init fw upgrade fail");
-#if IS_ENABLED(CONFIG_MIEV)
-        xiaomi_touch_mievent_report_str(TOUCH_EVENT_FWLOAD_ERR, 0, "TpFirmwareLoadFail", "focal");
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
+        FTS_ERROR("init fw upgrade fail");
     }
 /* N6 code for HQ-304232 by zhangyundan at 2023/07/10 start */
     ret = fts_hw_info_add(ts_data);

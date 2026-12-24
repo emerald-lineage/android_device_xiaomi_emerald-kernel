@@ -220,13 +220,6 @@ static int esdcheck_algorithm(struct fts_ts_data *ts_data)
         return 0;
     }
 
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, not check esd");
-        return 0;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     /* 2. check power state, if suspend, no need check esd */
     if (fts_esdcheck_data.suspend == 1) {
         FTS_DEBUG("In suspend, not check esd");

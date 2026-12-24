@@ -23,7 +23,7 @@
 /*****************************************************************************
 * Static function
 *****************************************************************************/
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
+
 static int short_test_ch_to_all(
     struct fts_test *tdata, int *res, u8 *ab_ch, bool *result)
 {
@@ -33,7 +33,6 @@ static int short_test_ch_to_all(
     int ch_num = tdata->sc_node.tx_num + tdata->sc_node.rx_num;
     int byte_num = ch_num * 2;
     u8 ab_ch_num = 0;
-    int temp = 0;
 
     FTS_TEST_DBG("short test:channel to all other\n");
     /*get resistance data*/
@@ -45,14 +44,7 @@ static int short_test_ch_to_all(
     }
 
     *result = true;
-
     for (i = 0; i < ch_num; i++) {
-        temp = res[i];
-        if ((212 - ((temp * 250 / 2047) + 40)) == 0) {
-            res[i] = 50000;
-            continue;
-        }
-        res[i] = fts_abs(((temp * 25 / 2047 + 4) * 2005) / (212 - ((temp * 250 / 2047) + 40)));
         if (res[i] < min_cc) {
             ab_ch_num++;
             ab_ch[ab_ch_num] = i;
@@ -72,8 +64,128 @@ static int short_test_ch_to_all(
 
     return 0;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
 
+static int short_test_ch_to_gnd(
+    struct fts_test *tdata, int *res, u8 *ab_ch, bool *result)
+{
+    int ret = 0;
+    int i = 0;
+    int min_cg = tdata->ic.mc_sc.thr.basic.short_cg;
+    int tx_num = tdata->sc_node.tx_num;
+    int byte_num = 0;
+    u8 ab_ch_num = 0;
+    bool is_cg_short = false;
+
+    FTS_TEST_DBG("short test:channel to gnd\n");
+    ab_ch_num = ab_ch[0];
+    ret = fts_test_write(FACTROY_REG_SHORT2_AB_CH, ab_ch, ab_ch_num + 1);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("write abnormal channel fail\n");
+        return ret;
+    }
+
+    /*get resistance data*/
+    byte_num = ab_ch_num * 2;
+    ret = short_get_adc_data_mc(TEST_RETVAL_AA, byte_num, &res[0], \
+                                FACTROY_REG_SHORT2_CG);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("get weak short data fail,ret:%d\n", ret);
+        return ret;
+    }
+
+    *result = true;
+    for (i = 0; i < ab_ch_num; i++) {
+        if (res[i] < min_cg) {
+            *result = false;
+            if (!is_cg_short) {
+                FTS_TEST_SAVE_INFO("\nGND Short:\n");
+                is_cg_short = true;
+            }
+
+            if (ab_ch[i + 1] <= tx_num) {
+                FTS_TEST_SAVE_INFO("Tx%d with GND:", ab_ch[i + 1]);
+            } else {
+                FTS_TEST_SAVE_INFO( "Rx%d with GND:", (ab_ch[i + 1] - tx_num));
+            }
+            FTS_TEST_SAVE_INFO("%d(K)\n", res[i]);
+        }
+    }
+
+    return 0;
+}
+
+static int short_test_ch_to_ch(
+    struct fts_test *tdata, int *res, u8 *ab_ch, bool *result)
+{
+    int ret = 0;
+    int i = 0;
+    int j = 0;
+    int adc_cnt = 0;
+    int min_cc = tdata->ic.mc_sc.thr.basic.short_cc;
+    int tx_num = tdata->sc_node.tx_num;
+    int ch_num = tdata->sc_node.tx_num + tdata->sc_node.rx_num;
+    int byte_num = 0;
+    int tmp_num = 0;
+    u8 ab_ch_num = 0;
+    bool is_cc_short = false;
+
+    FTS_TEST_DBG("short test:channel to channel\n");
+    ab_ch_num = ab_ch[0];
+    if (ab_ch_num < 2) {
+        FTS_TEST_DBG("abnormal channel number<2, not run ch_ch test");
+        return ret;
+    }
+
+    ret = fts_test_write(FACTROY_REG_SHORT2_AB_CH, ab_ch, ab_ch_num + 1);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("write abnormal channel fail\n");
+        return ret;
+    }
+
+    /*get resistance data*/
+    /*channel to channel: num * (num - 1) / 2, max. node_num*/
+    tmp_num = ab_ch_num * (ab_ch_num - 1) / 2;
+    tmp_num = (tmp_num > ch_num) ? ch_num : tmp_num;
+    byte_num = tmp_num * 2;
+    ret = short_get_adc_data_mc(TEST_RETVAL_AA, byte_num, &res[0], \
+                                FACTROY_REG_SHORT2_CC);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("get weak short data fail,ret:%d\n", ret);
+        return ret;
+    }
+
+    *result = true;
+    for (i = 0; i < ab_ch_num; i++) {
+        for (j = i + 1; j < ab_ch_num; j++) {
+            if (adc_cnt >= tmp_num)
+                break;
+
+            if (res[adc_cnt] < min_cc) {
+                *result = false;
+                if (!is_cc_short) {
+                    FTS_TEST_SAVE_INFO("\nMutual Short:\n");
+                    is_cc_short = true;
+                }
+
+                if (ab_ch[i + 1] <= tx_num) {
+                    FTS_TEST_SAVE_INFO("Tx%d with", (ab_ch[i + 1]));
+                } else {
+                    FTS_TEST_SAVE_INFO("Rx%d with", (ab_ch[i + 1] - tx_num));
+                }
+
+                if (ab_ch[j + 1] <= tx_num) {
+                    FTS_TEST_SAVE_INFO(" Tx%d", (ab_ch[j + 1] ) );
+                } else {
+                    FTS_TEST_SAVE_INFO(" Rx%d", (ab_ch[j + 1] - tx_num));
+                }
+                FTS_TEST_SAVE_INFO(":%d(K)\n", res[adc_cnt]);
+            }
+            adc_cnt++;
+        }
+    }
+
+    return 0;
+}
 
 static int get_cb_ft5672(int *cb_buf, int byte_num, bool is_cf)
 {
@@ -115,7 +227,312 @@ static int get_cb_ft5672(int *cb_buf, int byte_num, bool is_cf)
     return 0;
 }
 
+static int scap_cb_cc(struct fts_test *tdata, int *scap_cb, bool *result)
+{
+    int ret = 0;
+    int i = 0;
+    u8 wc_sel = 0;
+    u8 hc_sel = 0;
+    u8 hov_high = 0;
+    int byte_num = tdata->sc_node.node_num;
+    bool tmp_result = false;
+    bool tmp2_result = false;
+    bool tmp3_result = false;
+    bool fw_wp_check = false;
+    bool tx_check = false;
+    bool rx_check = false;
+    int *scb_tmp = NULL;
+    int *scb_cf = NULL;
+    int scb_cnt = 0;
+    struct mc_sc_threshold *thr = &tdata->ic.mc_sc.thr;
 
+    FTS_TEST_FUNC_ENTER();
+    if (!thr->scap_cb_on_min || !thr->scap_cb_on_max
+        || !thr->scap_cb_off_min || !thr->scap_cb_off_max
+        || !thr->scap_cb_hi_min || !thr->scap_cb_hi_max
+        || !thr->scap_cb_on_cf_min || !thr->scap_cb_on_cf_max
+        || !thr->scap_cb_off_cf_min || !thr->scap_cb_off_cf_max
+        || !thr->scap_cb_hi_cf_min || !thr->scap_cb_hi_cf_max) {
+        FTS_TEST_SAVE_ERR("scap_cb_on/off/hi/cf_min/max is null\n");
+        ret = -EINVAL;
+        return ret;
+    }
+
+    /* get waterproof channel select */
+    ret = fts_test_read_reg(FACTORY_REG_WC_SEL, &wc_sel);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("read water_channel_sel fail,ret=%d\n", ret);
+        return ret;
+    }
+
+    ret = fts_test_read_reg(FACTORY_REG_HC_SEL, &hc_sel);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("read high_channel_sel fail,ret=%d\n", ret);
+        return ret;
+    }
+
+    /* water proof on check */
+    tmp_result = true;
+    fw_wp_check = get_fw_wp(wc_sel, WATER_PROOF_ON);
+    if (thr->basic.scap_cb_wp_on_check && fw_wp_check) {
+        tdata->csv_item_cnt += 2;
+        tdata->csv_item_scb |= 0x01;
+        scb_tmp = scap_cb + scb_cnt;
+        scb_cf = scb_tmp + tdata->sc_node.node_num;
+        /* 1:waterproof 0:non-waterproof */
+        ret = fts_test_write_reg(FACTORY_REG_MC_SC_MODE, WATER_PROOF_ON);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("set mc_sc mode fail\n");
+            return ret;
+        }
+
+        ret = wait_state_update(TEST_RETVAL_AA);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("wait state update fail\n");
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_tmp, byte_num, false);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("read sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 1);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_cf, byte_num, true);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("get sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 0);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        /* show Scap CB */
+        FTS_TEST_SAVE_INFO("scap_cb in waterproof on mode:\n");
+        show_data_mc_sc(scb_tmp);
+        FTS_TEST_SAVE_INFO("scap_cb_cf:\n");
+        show_data_mc_sc(scb_cf);
+
+        /* compare */
+        tx_check = get_fw_wp(wc_sel, WATER_PROOF_ON_TX);
+        rx_check = get_fw_wp(wc_sel, WATER_PROOF_ON_RX);
+        for (i = 0; i < tdata->sc_node.node_num; i++) {
+            if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if ((i == 0) || (i == tdata->sc_node.rx_num))
+                continue;
+
+            if ((rx_check && (i < tdata->sc_node.rx_num)) ||
+                (tx_check && (i >= tdata->sc_node.rx_num))) {
+                if ((scb_tmp[i] < thr->scap_cb_on_min[i]) ||
+                    (scb_tmp[i] > thr->scap_cb_on_max[i])) {
+                    FTS_TEST_SAVE_ERR("test fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_tmp[i],
+                                      thr->scap_cb_on_min[i],
+                                      thr->scap_cb_on_max[i]);
+                    tmp_result = false;
+                }
+
+                if ((scb_cf[i] < thr->scap_cb_on_cf_min[i]) ||
+                    (scb_cf[i] > thr->scap_cb_on_cf_max[i])) {
+                    FTS_TEST_SAVE_ERR("test2 fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_cf[i],
+                                      thr->scap_cb_on_cf_min[i],
+                                      thr->scap_cb_on_cf_max[i]);
+                    tmp_result = false;
+                }
+            }
+        }
+
+        scb_cnt += tdata->sc_node.node_num * 2;
+    }
+
+    /* water proof off check */
+    tmp2_result = true;
+    fw_wp_check = get_fw_wp(wc_sel, WATER_PROOF_OFF);
+    if (thr->basic.scap_cb_wp_off_check && fw_wp_check) {
+        tdata->csv_item_cnt += 2;
+        tdata->csv_item_scb |= 0x02;
+        scb_tmp = scap_cb + scb_cnt;
+        scb_cf = scb_tmp + tdata->sc_node.node_num;
+        /* 1:waterproof 0:non-waterproof */
+        ret = fts_test_write_reg(FACTORY_REG_MC_SC_MODE, WATER_PROOF_OFF);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("set mc_sc mode fail\n");
+            return ret;
+        }
+
+        ret = wait_state_update(TEST_RETVAL_AA);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("wait state update fail\n");
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_tmp, byte_num, false);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("read sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 1);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_cf, byte_num, true);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("get sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 0);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        /* show Scap CB */
+        FTS_TEST_SAVE_INFO("scap_cb in waterproof off mode:\n");
+        show_data_mc_sc(scb_tmp);
+        FTS_TEST_SAVE_INFO("scap_cb_cf:\n");
+        show_data_mc_sc(scb_cf);
+
+        /* compare */
+        tx_check = get_fw_wp(wc_sel, WATER_PROOF_OFF_TX);
+        rx_check = get_fw_wp(wc_sel, WATER_PROOF_OFF_RX);
+        for (i = 0; i < tdata->sc_node.node_num; i++) {
+            if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if ((i == 0) || (i == tdata->sc_node.rx_num))
+                continue;
+
+            if ((rx_check && (i < tdata->sc_node.rx_num)) ||
+                (tx_check && (i >= tdata->sc_node.rx_num))) {
+                if ((scb_tmp[i] < thr->scap_cb_off_min[i]) ||
+                    (scb_tmp[i] > thr->scap_cb_off_max[i])) {
+                    FTS_TEST_SAVE_ERR("test fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_tmp[i],
+                                      thr->scap_cb_off_min[i],
+                                      thr->scap_cb_off_max[i]);
+                    tmp2_result = false;
+                }
+
+                if ((scb_cf[i] < thr->scap_cb_off_cf_min[i]) ||
+                    (scb_cf[i] > thr->scap_cb_off_cf_max[i])) {
+                    FTS_TEST_SAVE_ERR("test2 fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_cf[i],
+                                      thr->scap_cb_off_cf_min[i],
+                                      thr->scap_cb_off_cf_max[i]);
+                    tmp2_result = false;
+                }
+            }
+        }
+
+        scb_cnt += tdata->sc_node.node_num * 2;
+    }
+
+    /*high mode*/
+    tmp3_result = true;
+    hov_high = (hc_sel & 0x03);
+    if (thr->basic.scap_cb_hi_check && hov_high) {
+        tdata->csv_item_cnt += 2;
+        tdata->csv_item_scb |= 0x04;
+        scb_tmp = scap_cb + scb_cnt;
+        scb_cf = scb_tmp + tdata->sc_node.node_num;
+        /* 1:waterproof 0:non-waterproof */
+        ret = fts_test_write_reg(FACTORY_REG_MC_SC_MODE, HIGH_SENSITIVITY);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("set mc_sc mode fail\n");
+            return ret;
+        }
+
+        ret = wait_state_update(TEST_RETVAL_AA);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("wait state update fail\n");
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_tmp, byte_num, false);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("read sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 1);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = get_cb_ft5672(scb_cf, byte_num, true);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("get sc_cb fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        ret = fts_test_write_reg(FACTROY_REG_CB_BUF_SEL, 0);
+        if (ret) {
+            FTS_TEST_SAVE_ERR("restore sc mode fail,ret=%d\n", ret);
+            return ret;
+        }
+
+        /* show Scap CB */
+        FTS_TEST_SAVE_INFO("scap_cb in high mode:\n");
+        show_data_mc_sc(scb_tmp);
+        FTS_TEST_SAVE_INFO("scap_cb_cf:\n");
+        show_data_mc_sc(scb_cf);
+
+        /* compare */
+        tx_check = ((hov_high == 1) || (hov_high == 3));
+        rx_check = ((hov_high == 2) || (hov_high == 3));
+        for (i = 0; i < tdata->sc_node.node_num; i++) {
+            if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if ((i == 0) || (i == tdata->sc_node.rx_num))
+                continue;
+
+            if ((rx_check && (i < tdata->sc_node.rx_num)) ||
+                (tx_check && (i >= tdata->sc_node.rx_num))) {
+                if ((scb_tmp[i] < thr->scap_cb_hi_min[i]) ||
+                    (scb_tmp[i] > thr->scap_cb_hi_max[i])) {
+                    FTS_TEST_SAVE_ERR("test fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_tmp[i],
+                                      thr->scap_cb_hi_min[i],
+                                      thr->scap_cb_hi_max[i]);
+                    tmp3_result = false;
+                }
+
+                if ((scb_cf[i] < thr->scap_cb_hi_cf_min[i]) ||
+                    (scb_cf[i] > thr->scap_cb_hi_cf_max[i])) {
+                    FTS_TEST_SAVE_ERR("test2 fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, scb_cf[i],
+                                      thr->scap_cb_hi_cf_min[i],
+                                      thr->scap_cb_hi_cf_max[i]);
+                    tmp3_result = false;
+                }
+            }
+        }
+
+        scb_cnt += tdata->sc_node.node_num * 2;
+    }
+
+    *result = tmp_result && tmp2_result && tmp3_result;
+    FTS_TEST_FUNC_EXIT();
+    return ret;
+}
 
 static int scap_cb_ccbypass(struct fts_test *tdata, int *scap_cb, bool *result)
 {
@@ -488,13 +905,6 @@ static int get_noise_ft5672(struct fts_test *tdata, int *noise_data, u8 fre)
         return ret;
     }
 
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
-    ret = fts_test_write_reg(0x1B, 0x01);
-    if (ret < 0) {
-        FTS_TEST_SAVE_ERR("set scan mode fail,ret=%d\n", ret);
-        return ret;
-    }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
     ret = start_scan_ft5672(tdata->ic.mc_sc.thr.basic.noise_framenum);
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("start_scan fail,ret=%d\n", ret);
@@ -575,13 +985,11 @@ err_enter_factory_mode_fail:
     return ret;
 }
 /*N6 code for HQ-302302 ITO by dingying at 2023/07/10 end*/
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
+
 static int ft5672_rawdata_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
     int i = 0;
-    int j = 0;
-    int *temp_rawdata = NULL;
     int *rawdata = NULL;
     u8 fre = 0;
     u8 data_type = 0;
@@ -596,11 +1004,6 @@ static int ft5672_rawdata_test(struct fts_test *tdata, bool *test_result)
     if (!rawdata || !thr->rawdata_h_min || !thr->rawdata_h_max) {
         FTS_TEST_SAVE_ERR("rawdata_h_min/max is null\n");
         ret = -EINVAL;
-        goto test_err;
-    }
-    temp_rawdata = fts_malloc(tdata->node.node_num * sizeof(int));
-    if (!temp_rawdata) {
-        FTS_TEST_SAVE_ERR("memory temp_rawdata malloc fails");
         goto test_err;
     }
 
@@ -624,9 +1027,9 @@ static int ft5672_rawdata_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
-    ret = fts_test_read_reg(FACTORY_REG_DATA_SELECT, &data_type);
+    ret = fts_test_read_reg(FACTORY_REG_DATA_TYPE, &data_type);
     if (ret) {
-        FTS_TEST_SAVE_ERR("read 0x06 fail,ret=%d\n", ret);
+        FTS_TEST_SAVE_ERR("read 0x5B fail,ret=%d\n", ret);
         goto test_err;
     }
 
@@ -644,36 +1047,20 @@ static int ft5672_rawdata_test(struct fts_test *tdata, bool *test_result)
         goto restore_reg;
     }
 
-    ret = fts_test_write_reg(FACTORY_REG_DATA_SELECT, 0);
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, 0x01);
     if (ret < 0) {
-        FTS_TEST_SAVE_ERR("set data type fail,ret=%d\n", ret);
+        FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
         goto restore_reg;
-    }
-
-    for (i = 0; i < 3; i++) {
-        /* lost 3 frames, in order to obtain stable data */
-        ret = start_scan();
-        if (ret < 0) {
-            FTS_TEST_SAVE_ERR("scan fail\n");
-            goto restore_reg;
-        }
     }
 
     /*********************GET RAWDATA*********************/
     for (i = 0; i < 3; i++) {
         /* lost 3 frames, in order to obtain stable data */
-        ret = get_rawdata(temp_rawdata);
-        for (j = 0; j < tdata->node.node_num; j++) {
-            rawdata[j] += temp_rawdata[j];
-        }
+        ret = get_rawdata(rawdata);
     }
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("get rawdata fail,ret=%d\n", ret);
         goto restore_reg;
-    }
-
-    for (j = 0; j < tdata->node.node_num; j++) {
-        rawdata[j] = (rawdata[j] / 3);
     }
 
     /* show test data */
@@ -698,13 +1085,12 @@ restore_reg:
         FTS_TEST_SAVE_ERR("wait state update fail\n");
     }
 
-    ret = fts_test_write_reg(FACTORY_REG_DATA_SELECT, data_type);
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, data_type);
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
     }
 
 test_err:
-    fts_free(temp_rawdata);
     if (result) {
         *test_result = true;
         FTS_TEST_SAVE_INFO("------ rawdata test PASS\n");
@@ -716,10 +1102,11 @@ test_err:
     FTS_TEST_FUNC_EXIT();
     return ret;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
+
 static int ft5672_uniformity_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
+    int index = 0;
     int row = 0;
     int col = 1;
     int i = 0;
@@ -735,6 +1122,8 @@ static int ft5672_uniformity_test(struct fts_test *tdata, bool *test_result)
     int offset2 = 0;
     int tx_num = 0;
     int rx_num = 0;
+    u8 fre = 0;
+    u8 data_type = 0;
     struct mc_sc_threshold *thr = &fts_ftest->ic.mc_sc.thr;
     bool result = false;
     bool result2 = false;
@@ -743,7 +1132,7 @@ static int ft5672_uniformity_test(struct fts_test *tdata, bool *test_result)
     FTS_TEST_FUNC_ENTER();
     FTS_TEST_SAVE_INFO("\n============ Test Item: rawdata unfiormity test\n");
     memset(tdata->buffer, 0, tdata->buffer_length);
-    rawdata = tdata->item1_data;
+    rawdata = tdata->buffer;
     tx_num = tdata->node.tx_num;
     rx_num = tdata->node.rx_num;
 
@@ -761,6 +1150,59 @@ static int ft5672_uniformity_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
+    ret = enter_factory_mode();
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("failed to enter factory mode,ret=%d\n", ret);
+        goto test_err;
+    }
+
+    /* rawdata unfiormity test in mapping mode */
+    ret = mapping_switch(MAPPING);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("failed to switch_to_mapping,ret=%d", ret);
+        goto test_err;
+    }
+
+    ret = fts_test_read_reg(FACTORY_REG_FRE_LIST, &fre);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("read 0x0A fail,ret=%d\n", ret);
+        goto test_err;
+    }
+
+    ret = fts_test_read_reg(FACTORY_REG_DATA_TYPE, &data_type);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("read 0x5B fail,ret=%d\n", ret);
+        goto test_err;
+    }
+
+    /* set frequecy high */
+    ret = fts_test_write_reg(FACTORY_REG_FRE_LIST, 0x81);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set frequecy fail,ret=%d\n", ret);
+        goto restore_reg;
+    }
+
+    /* wait fw state update */
+    ret = wait_state_update(TEST_RETVAL_AA);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("wait state update fail\n");
+        goto restore_reg;
+    }
+
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, 0x01);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
+        goto restore_reg;
+    }
+
+    /* change register value before,need to lose 3 frame data */
+    for (index = 0; index < 3; ++index) {
+        ret = get_rawdata(rawdata);
+    }
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("get rawdata fail,ret=%d\n", ret);
+        goto restore_reg;
+    }
     print_buffer(rawdata, tdata->node.node_num, tdata->node.rx_num);
 
     result = true;
@@ -843,6 +1285,24 @@ static int ft5672_uniformity_test(struct fts_test *tdata, bool *test_result)
         }
     }
 
+restore_reg:
+    /* set the origin value */
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, data_type);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
+    }
+
+    ret = fts_test_write_reg(FACTORY_REG_FRE_LIST, fre);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("restore 0x0A fail,ret=%d\n", ret);
+    }
+
+    /* wait fw state update */
+    ret = wait_state_update(TEST_RETVAL_AA);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("wait state update fail\n");
+    }
+
 test_err:
     if (result && result2 && result3) {
         *test_result = true;
@@ -860,7 +1320,9 @@ static int ft5672_scap_cb_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
     u8 sc_mode = 0;
+    u8 scap_cfg = 0;
     bool tmp_result = false;
+    bool cc_en = false;
     int *scap_cb = NULL;
 
     FTS_TEST_FUNC_ENTER();
@@ -892,8 +1354,19 @@ static int ft5672_scap_cb_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
+    ret = fts_test_read_reg(FACTROY_REG_SCAP_CFG, &scap_cfg);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("read reg58 fail,ret=%d\n", ret);
+        goto test_err;
+    }
 
-    ret = scap_cb_ccbypass(tdata, scap_cb, &tmp_result);
+    cc_en = !(scap_cfg & 0x80);
+    FTS_TEST_INFO("cc_en:%d", cc_en);
+    if (cc_en) {
+        ret = scap_cb_cc(tdata, scap_cb, &tmp_result);
+    } else {
+        ret = scap_cb_ccbypass(tdata, scap_cb, &tmp_result);
+    }
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("scap_cb fail,ret:%d", ret);
     }
@@ -928,14 +1401,19 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
     int i = 0;
     bool tmp_result = false;
     bool tmp2_result = false;
+    bool tmp3_result = false;
     bool fw_wp_check = false;
     bool tx_check = false;
     bool rx_check = false;
+    bool cc_en = false;
     int *scap_rawdata = NULL;
     int *srawdata_tmp = NULL;
     int srawdata_cnt = 0;
     u8 wc_sel = 0;
     u8 hc_sel = 0;
+    u8 hov_high = 0;
+    u8 data_type = 0;
+    u8 scap_cfg = 0;
     struct mc_sc_threshold *thr = &tdata->ic.mc_sc.thr;
 
     FTS_TEST_FUNC_ENTER();
@@ -949,7 +1427,8 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
     }
 
     if (!thr->scap_rawdata_on_min || !thr->scap_rawdata_on_max
-        || !thr->scap_rawdata_off_min || !thr->scap_rawdata_off_max) {
+        || !thr->scap_rawdata_off_min || !thr->scap_rawdata_off_max
+        || !thr->scap_rawdata_hi_min || !thr->scap_rawdata_hi_max) {
         FTS_TEST_SAVE_ERR("scap_rawdata_on/off/hi_min/max is null\n");
         ret = -EINVAL;
         goto test_err;
@@ -981,18 +1460,39 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
+    ret = fts_test_read_reg(FACTORY_REG_DATA_TYPE, &data_type);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("read 0x5B fail,ret=%d\n", ret);
+        goto test_err;
+    }
+
+    ret = fts_test_read_reg(FACTROY_REG_SCAP_CFG, &scap_cfg);
+    if (ret) {
+        FTS_TEST_SAVE_ERR("read reg58 fail,ret=%d\n", ret);
+        goto test_err;
+    }
+
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, 0x01);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
+        goto restore_reg;
+    }
+
     /* scan rawdata */
     ret = start_scan();
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("scan scap rawdata fail\n");
-        goto test_err;
+        goto restore_reg;
     }
 
     ret = start_scan();
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("scan scap rawdata(2) fail\n");
-        goto test_err;
+        goto restore_reg;
     }
+
+    cc_en = !(scap_cfg & 0x80);
+    FTS_TEST_INFO("cc_en:%d", cc_en);
 
     /* water proof on check */
     tmp_result = true;
@@ -1004,7 +1504,7 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         ret = get_rawdata_mc_sc(WATER_PROOF_ON, srawdata_tmp);
         if (ret < 0) {
             FTS_TEST_SAVE_ERR("get scap(WP_ON) rawdata fail\n");
-            goto test_err;
+            goto restore_reg;
         }
 
         FTS_TEST_SAVE_INFO("scap_rawdata in waterproof on mode:\n");
@@ -1015,6 +1515,9 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         rx_check = get_fw_wp(wc_sel, WATER_PROOF_ON_RX);
         for (i = 0; i < tdata->sc_node.node_num; i++) {
             if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if (cc_en && ((i == 0) || (i == tdata->sc_node.rx_num)))
                 continue;
 
             if ((rx_check && (i < tdata->sc_node.rx_num)) ||
@@ -1043,7 +1546,7 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         ret = get_rawdata_mc_sc(WATER_PROOF_OFF, srawdata_tmp);
         if (ret < 0) {
             FTS_TEST_SAVE_ERR("get scap(WP_OFF) rawdata fail\n");
-            goto test_err;
+            goto restore_reg;
         }
 
         FTS_TEST_SAVE_INFO("scap_rawdata in waterproof off mode:\n");
@@ -1054,6 +1557,9 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         rx_check = get_fw_wp(wc_sel, WATER_PROOF_OFF_RX);
         for (i = 0; i < tdata->sc_node.node_num; i++) {
             if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if (cc_en && ((i == 0) || (i == tdata->sc_node.rx_num)))
                 continue;
 
             if ((rx_check && (i < tdata->sc_node.rx_num)) ||
@@ -1071,9 +1577,56 @@ static int ft5672_scap_rawdata_test(struct fts_test *tdata, bool *test_result)
         srawdata_cnt += tdata->sc_node.node_num;
     }
 
+    /*high mode*/
+    tmp3_result = true;
+    hov_high = (hc_sel & 0x03);
+    if (thr->basic.scap_rawdata_hi_check && hov_high) {
+        tdata->csv_item_cnt++;
+        tdata->csv_item_sraw |= 0x04;
+        srawdata_tmp = scap_rawdata + srawdata_cnt;
+        ret = get_rawdata_mc_sc(HIGH_SENSITIVITY, srawdata_tmp);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("get scap(HS) rawdata fail\n");
+            goto restore_reg;
+        }
+
+        FTS_TEST_SAVE_INFO("scap_rawdata in hs mode:\n");
+        show_data_mc_sc(srawdata_tmp);
+
+        /* compare */
+        tx_check = ((hov_high == 1) || (hov_high == 3));
+        rx_check = ((hov_high == 2) || (hov_high == 3));
+        for (i = 0; i < tdata->sc_node.node_num; i++) {
+            if (0 == tdata->node_valid_sc[i])
+                continue;
+
+            if (cc_en && ((i == 0) || (i == tdata->sc_node.rx_num)))
+                continue;
+
+            if ((rx_check && (i < tdata->sc_node.rx_num)) ||
+                (tx_check && (i >= tdata->sc_node.rx_num))) {
+                if ((srawdata_tmp[i] < thr->scap_rawdata_hi_min[i]) ||
+                    (srawdata_tmp[i] > thr->scap_rawdata_hi_max[i])) {
+                    FTS_TEST_SAVE_ERR("test fail,CH%d=%5d,range=(%5d,%5d)\n",
+                                      i + 1, srawdata_tmp[i],
+                                      thr->scap_rawdata_hi_min[i],
+                                      thr->scap_rawdata_hi_max[i]);
+                    tmp3_result = false;
+                }
+            }
+        }
+
+        srawdata_cnt += tdata->sc_node.node_num;
+    }
+
+restore_reg:
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, data_type);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
+    }
 
 test_err:
-    if (tmp_result && tmp2_result) {
+    if (tmp_result && tmp2_result && tmp3_result) {
         *test_result = true;
         FTS_TEST_SAVE_INFO("\n------ scap rawdata test PASS\n");
     } else {
@@ -1084,7 +1637,7 @@ test_err:
     FTS_TEST_FUNC_EXIT();
     return ret;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
+
 static int ft5672_short_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
@@ -1092,6 +1645,8 @@ static int ft5672_short_test(struct fts_test *tdata, bool *test_result)
     int short_res[SC_NUM_MAX + 1] = { 0 };
     u8 ab_ch[SC_NUM_MAX + 1] = { 0 };
     bool ca_result = false;
+    bool cg_result = false;
+    bool cc_result = false;
 
     FTS_TEST_FUNC_ENTER();
     FTS_TEST_SAVE_INFO("\n============ Test Item: Short Test\n");
@@ -1122,6 +1677,21 @@ static int ft5672_short_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
+    if (!ca_result) {
+        /*weak short fail, get short values*/
+        ret = short_test_ch_to_gnd(tdata, short_res, ab_ch, &cg_result);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("short test of channel to gnd fails\n");
+            goto test_err;
+        }
+
+        ret = short_test_ch_to_ch(tdata, short_res, ab_ch, &cc_result);
+        if (ret < 0) {
+            FTS_TEST_SAVE_ERR("short test of channel to channel fails\n");
+            goto test_err;
+        }
+    }
+
 test_err:
     if (ca_result) {
         FTS_TEST_SAVE_INFO("------ short test PASS\n");
@@ -1131,17 +1701,10 @@ test_err:
         *test_result = false;
     }
 
-    ret = fts_test_write_reg(FACTROY_REG_SHORT2_TEST_STATE, 0x03);
-    if (ret < 0) {
-        FTS_TEST_SAVE_ERR("write short state c3 03 fail\n");
-    }
-    sys_delay(50);
-
     FTS_TEST_FUNC_EXIT();
     return ret;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
+
 static int ft5672_panel_differ_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
@@ -1185,7 +1748,7 @@ static int ft5672_panel_differ_test(struct fts_test *tdata, bool *test_result)
         goto test_err;
     }
 
-    ret = fts_test_read_reg(FACTORY_REG_DATA_SELECT, &data_type);
+    ret = fts_test_read_reg(FACTORY_REG_DATA_TYPE, &data_type);
     if (ret) {
         FTS_TEST_SAVE_ERR("read 0x5B fail,ret=%d\n", ret);
         goto test_err;
@@ -1217,13 +1780,11 @@ static int ft5672_panel_differ_test(struct fts_test *tdata, bool *test_result)
         goto restore_reg;
     }
 
-    ret = fts_test_write_reg(FACTORY_REG_DATA_SELECT, 0x0);
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, 0x01);
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
         goto restore_reg;
     }
-
-    sys_delay(10);
 
     ret = fts_test_write_reg(FACTORY_REG_GCB, 0x00);
     if (ret < 0) {
@@ -1279,7 +1840,7 @@ restore_reg:
         FTS_TEST_SAVE_ERR("wait state update fail\n");
     }
 
-    ret = fts_test_write_reg(FACTORY_REG_DATA_SELECT, data_type);
+    ret = fts_test_write_reg(FACTORY_REG_DATA_TYPE, data_type);
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("set raw type fail,ret=%d\n", ret);
     }
@@ -1312,7 +1873,7 @@ test_err:
     FTS_TEST_FUNC_EXIT();
     return ret;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
+
 static int ft5672_noise_test(struct fts_test *tdata, bool *test_result)
 {
     int ret = 0;
@@ -1395,7 +1956,12 @@ static int ft5672_noise_test(struct fts_test *tdata, bool *test_result)
         FTS_TEST_SAVE_ERR("set data_sel fail,ret=%d\n", ret);
         goto restore_reg;
     }
-    sys_delay(10);
+
+    ret = wait_state_update(TEST_RETVAL_AA);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("wait state update fail\n");
+        goto restore_reg;
+    }
 
     ret = fts_test_write_reg(0x1A, 0x01);
     if (ret < 0) {
@@ -1416,6 +1982,25 @@ static int ft5672_noise_test(struct fts_test *tdata, bool *test_result)
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("write 0x1d fail,ret=%d\n", ret);
         goto restore_reg;
+    }
+
+    FTS_TEST_INFO("noise_mode = %d", thr->basic.noise_mode);
+    ret = fts_test_write_reg(0x1B, thr->basic.noise_mode);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("set reg1B fail,ret=%d\n", ret);
+        goto restore_reg;
+    }
+    sys_delay(20);
+
+    if (thr->basic.noise_polling) {
+        FTS_TEST_INFO("fre_num:%d", tdata->fre_num);
+        for (i = tdata->fre_num - 1; i > 0; i--) {
+            ret = get_noise_ft5672(tdata, &noise[tdata->node.node_num * i] , i);
+            if (ret < 0) {
+                FTS_TEST_SAVE_ERR("get noise fails,ret=%d\n", ret);
+                goto restore_reg;
+            }
+        }
     }
 
     ret = get_noise_ft5672(tdata, &noise[0], 0x00);
@@ -1457,6 +2042,11 @@ restore_reg:
     ret = fts_test_write_reg(FACTORY_REG_DATA_SELECT, data_sel);
     if (ret < 0) {
         FTS_TEST_SAVE_ERR("restore data_sel fail,ret=%d\n", ret);
+    }
+
+    ret = wait_state_update(TEST_RETVAL_AA);
+    if (ret < 0) {
+        FTS_TEST_SAVE_ERR("wait state update fail\n");
     }
 
 test_err:
@@ -1506,7 +2096,7 @@ static int malloc_item_data(struct fts_test *tdata)
         return -ENOMEM;
     }
 
-    tdata->item6_data = fts_malloc(tdata->node.node_num * sizeof(int));
+    tdata->item6_data = fts_malloc(tdata->node.node_num * sizeof(int) * tdata->fre_num);
     if (!tdata->item6_data) {
         FTS_TEST_SAVE_ERR("memory malloc fails");
         return -ENOMEM;
@@ -1564,11 +2154,6 @@ static int start_test_ft5672(void)
         if ((ret < 0) || (false == temp_result)) {
             test_result = false;
             fts_ftest->test_item[FTS_RAWDATA_TEST].testresult = RESULT_NG;
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_OPENTEST_FAIL, 1, "TpOpenTestFail", "focal", ret);
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
         } else {
             fts_ftest->test_item[FTS_RAWDATA_TEST].testresult = RESULT_PASS;
         }
@@ -1579,13 +2164,41 @@ static int start_test_ft5672(void)
         if ((ret < 0) || (false == temp_result)) {
             test_result = false;
             fts_ftest->test_item[FTS_RAWDATA_TEST].testresult = RESULT_NG;
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_OPENTEST_FAIL, 1, "TpOpenTestFail", "focal", ret);
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
         } else {
             fts_ftest->test_item[FTS_RAWDATA_TEST].testresult = RESULT_PASS;
+        }
+    }
+
+    /* scap_cb test */
+    if (true == test_item->scap_cb_test) {
+        ret = ft5672_scap_cb_test(tdata, &temp_result);
+        if ((ret < 0) || (false == temp_result)) {
+            test_result = false;
+            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_NG;
+        } else {
+            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_PASS;
+        }
+    }
+
+    /* scap_rawdata test */
+    if (true == test_item->scap_rawdata_test) {
+        ret = ft5672_scap_rawdata_test(tdata, &temp_result);
+        if ((ret < 0) || (false == temp_result)) {
+            test_result = false;
+            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_NG;
+        } else {
+            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_PASS;
+        }
+    }
+
+    /* short test */
+    if (true == test_item->short_test) {
+        ret = ft5672_short_test(tdata, &temp_result);
+        if ((ret < 0) || (false == temp_result)) {
+            test_result = false;
+            fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_NG;
+        } else {
+            fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_PASS;
         }
     }
 
@@ -1608,38 +2221,6 @@ static int start_test_ft5672(void)
             fts_ftest->test_item[FTS_NOISE_TEST].testresult = RESULT_NG;
         } else {
             fts_ftest->test_item[FTS_NOISE_TEST].testresult = RESULT_PASS;
-        }
-    }
-    /* scap_rawdata test */
-    if (true == test_item->scap_rawdata_test) {
-        ret = ft5672_scap_rawdata_test(tdata, &temp_result);
-        if ((ret < 0) || (false == temp_result)) {
-            test_result = false;
-            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_NG;
-        } else {
-            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_PASS;
-        }
-    }
-
-    /* scap_cb test */
-    if (true == test_item->scap_cb_test) {
-        ret = ft5672_scap_cb_test(tdata, &temp_result);
-        if ((ret < 0) || (false == temp_result)) {
-            test_result = false;
-            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_NG;
-        } else {
-            fts_ftest->test_item[FTS_CB_TEST].testresult = RESULT_PASS;
-        }
-    }
-
-    /* short test */
-    if (true == test_item->short_test) {
-        ret = ft5672_short_test(tdata, &temp_result);
-        if ((ret < 0) || (false == temp_result)) {
-            test_result = false;
-            fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_NG;
-        } else {
-            fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_PASS;
         }
     }
 
@@ -1675,7 +2256,7 @@ static int param_init_ft5672(void)
 
     return 0;
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 start*/
+
 static void save_data_ft5672(char *buf, int *data_length)
 {
     struct fts_test *tdata = fts_ftest;
@@ -1686,9 +2267,17 @@ static void save_data_ft5672(char *buf, int *data_length)
     int *tmp_data = NULL;
     int line_num = 11;
     int i = 0;
+    int j = 0;
     u8 tx = tdata->node.tx_num;
     u8 rx = tdata->node.rx_num;
     u8 sc_rx = (tdata->sc_node.tx_num > tdata->sc_node.rx_num) ? tdata->sc_node.tx_num : tdata->sc_node.rx_num;
+    u8 tmp_rx = 0;
+    u8 scap_cfg = 0xFF;
+    bool cc_en = false;
+
+    fts_test_read_reg(FACTROY_REG_SCAP_CFG, &scap_cfg);
+    cc_en = !(scap_cfg & 0x80);
+    FTS_TEST_INFO("cc_en:%d", cc_en);
 
     /* line 1 */
     cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "ECC, 85, 170, IC Name, %s, IC Code, %x\n", tdata->ini.ic_name, 0);
@@ -1714,21 +2303,35 @@ static void save_data_ft5672(char *buf, int *data_length)
         }
     }
 
-    if (true == test_item->panel_differ_test) {
-        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Panel Differ Test",
-                        CODE_M_PANELDIFFER_TEST, tx, rx, line_num, 1);
-        line_num += tx;
+    if (true == test_item->scap_cb_test) {
+        tmp_rx = (cc_en) ? sc_rx : 1;
+        if (tdata->csv_item_scb & 0x01) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            sc_rx, line_num, 1);
+            line_num += 2;
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            tmp_rx, line_num, 2);
+            line_num += 2;
+        }
+
+        if (tdata->csv_item_scb & 0x02) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            sc_rx, line_num, 3);
+            line_num += 2;
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            tmp_rx, line_num, 4);
+            line_num += 2;
+        }
+
+        if (tdata->csv_item_scb & 0x04) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            sc_rx, line_num, 5);
+            line_num += 2;
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
+                            tmp_rx, line_num, 6);
+            line_num += 2;
+        }
     }
-
-    if (true == test_item->noise_test) {
-        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Noise Test", CODE_M_NOISE_TEST, tx, rx,
-                        line_num, 1);
-        line_num += tx;
-
-        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Null Noise", 41, 1, 1, line_num, 1);
-        line_num += 1;
-    }
-
 
     if (true == test_item->scap_rawdata_test) {
         if (tdata->csv_item_sraw & 0x01) {
@@ -1750,33 +2353,25 @@ static void save_data_ft5672(char *buf, int *data_length)
         }
     }
 
-    if (true == test_item->scap_cb_test) {
-        if (tdata->csv_item_scb & 0x01) {
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            sc_rx, line_num, 1);
-            line_num += 2;
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            1, line_num, 2);
-            line_num += 2;
+    if (true == test_item->panel_differ_test) {
+        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Panel Differ Test",
+                        CODE_M_PANELDIFFER_TEST, tx, rx, line_num, 1);
+        line_num += tx;
+    }
+
+    if (true == test_item->noise_test) {
+        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Noise Test", CODE_M_NOISE_TEST, tx, rx,
+                        line_num, 1);
+        line_num += tx;
+
+        for (i = 1; thr->basic.noise_polling && (i < tdata->fre_num); i++) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Noise Test", CODE_M_NOISE_TEST, tx, rx,
+                            line_num, 1 + i);
+            line_num += tx;
         }
 
-        if (tdata->csv_item_scb & 0x02) {
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            sc_rx, line_num, 3);
-            line_num += 2;
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            1, line_num, 4);
-            line_num += 2;
-        }
-
-        if (tdata->csv_item_scb & 0x04) {
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            sc_rx, line_num, 5);
-            line_num += 2;
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "SCAP CB Test", CODE_M_SCAP_CB_TEST, 2,
-                            1, line_num, 6);
-            line_num += 2;
-        }
+        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%s, %d, %d, %d, %d, %d, ", "Null Noise", 41, 1, 1, line_num, 1);
+        line_num += 1;
     }
 
     cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n\n\n\n\n\n\n\n\n");
@@ -1813,22 +2408,82 @@ static void save_data_ft5672(char *buf, int *data_length)
         }
     }
 
-    if (true == test_item->panel_differ_test && tdata->item5_data) {
-        for (i = 0; i < tdata->node.node_num; i++) {
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tdata->item5_data[i]);
-            if (((i + 1) % tdata->node.rx_num) == 0)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-        }
-    }
+    if (true == test_item->scap_cb_test && tdata->item3_data) {
+        tmp_cnt = 0;
+        if (tdata->csv_item_scb & 0x01) {
+            tmp_data = tdata->item3_data + tmp_cnt;
+            for (i = 0; i < tdata->sc_node.rx_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            tmp_cnt += tdata->sc_node.node_num;
 
-    if (true == test_item->noise_test && tdata->item6_data) {
-        for (i = 0; i < tdata->node.node_num; i++) {
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tdata->item6_data[i]);
-            if (((i + 1) % tdata->node.rx_num) == 0)
+            tmp_data = tdata->item3_data + tmp_cnt;
+            if (cc_en) {
+                for (i = 0; i < tdata->sc_node.rx_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
                 cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+                for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            } else {
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
+            }
+            tmp_cnt += tdata->sc_node.node_num;
         }
 
-        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tdata->null_noise_max);
+        if (tdata->csv_item_scb & 0x02) {
+            tmp_data = tdata->item3_data + tmp_cnt;
+            for (i = 0; i < tdata->sc_node.rx_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            tmp_cnt += tdata->sc_node.node_num;
+
+            tmp_data = tdata->item3_data + tmp_cnt;
+            if (cc_en) {
+                for (i = 0; i < tdata->sc_node.rx_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+                for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            } else {
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
+            }
+            tmp_cnt += tdata->sc_node.node_num;
+        }
+
+        if (tdata->csv_item_scb & 0x04) {
+            tmp_data = tdata->item3_data + tmp_cnt;
+            for (i = 0; i < tdata->sc_node.rx_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            tmp_cnt += tdata->sc_node.node_num;
+
+            tmp_data = tdata->item3_data + tmp_cnt;
+            if (cc_en) {
+                for (i = 0; i < tdata->sc_node.rx_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+                for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            } else {
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
+            }
+            tmp_cnt += tdata->sc_node.node_num;
+        }
     }
 
     if (true == test_item->scap_rawdata_test && tdata->item4_data) {
@@ -1867,63 +2522,36 @@ static void save_data_ft5672(char *buf, int *data_length)
         }
     }
 
-    if (true == test_item->scap_cb_test && tdata->item3_data) {
-        tmp_cnt = 0;
-        if (tdata->csv_item_scb & 0x01) {
-            tmp_data = tdata->item3_data + tmp_cnt;
-            for (i = 0; i < tdata->sc_node.rx_num; i++)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            tmp_cnt += tdata->sc_node.node_num;
+    if (true == test_item->panel_differ_test && tdata->item5_data) {
+        for (i = 0; i < tdata->node.node_num; i++) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tdata->item5_data[i]);
+            if (((i + 1) % tdata->node.rx_num) == 0)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+        }
+    }
 
-            tmp_data = tdata->item3_data + tmp_cnt;
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
-
-            tmp_cnt += tdata->sc_node.node_num;
+    if (true == test_item->noise_test && tdata->item6_data) {
+        for (i = 0; i < tdata->node.node_num; i++) {
+            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tdata->item6_data[i]);
+            if (((i + 1) % tdata->node.rx_num) == 0)
+                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
         }
 
-        if (tdata->csv_item_scb & 0x02) {
-            tmp_data = tdata->item3_data + tmp_cnt;
-            for (i = 0; i < tdata->sc_node.rx_num; i++)
+        for (j = 1; thr->basic.noise_polling && (j < tdata->fre_num); j++) {
+            tmp_data = &tdata->item6_data[tdata->node.node_num * j];
+            for (i = 0; i < tdata->node.node_num; i++) {
                 cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            tmp_cnt += tdata->sc_node.node_num;
-
-            tmp_data = tdata->item3_data + tmp_cnt;
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
-            tmp_cnt += tdata->sc_node.node_num;
+                if (((i + 1) % tdata->node.rx_num) == 0)
+                    cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
+            }
         }
-
-        if (tdata->csv_item_scb & 0x04) {
-            tmp_data = tdata->item3_data + tmp_cnt;
-            for (i = 0; i < tdata->sc_node.rx_num; i++)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            for (i = tdata->sc_node.rx_num; i < tdata->sc_node.node_num; i++)
-                cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,", tmp_data[i]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "\n");
-            tmp_cnt += tdata->sc_node.node_num;
-
-            tmp_data = tdata->item3_data + tmp_cnt;
-
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[0]);
-            cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tmp_data[tdata->sc_node.rx_num]);
-            tmp_cnt += tdata->sc_node.node_num;
-        }
+        cnt += snprintf(buf + cnt, CSV_BUFFER_LEN - cnt, "%d,\n", tdata->null_noise_max);
     }
 
     *data_length = cnt;
     free_item_data(tdata);
 }
-/*O6 code for HQ-437780 by xiongdejun at 2024/12/19 end*/
+
 /*N6 code for HQ-304306 by liaoxianguo at 2023/10/11 start*/
 int start_selftest(int type)
 {
@@ -1966,11 +2594,6 @@ int start_selftest(int type)
         if (false == test_result) {
             ret = -TP_SELFTEST_FAIL;
             fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_NG;
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 start*/
-#if IS_ENABLED(CONFIG_MIEV)
-            xiaomi_touch_mievent_report_int(TOUCH_EVENT_SHORTTEST_FAIL, 1, "TpShortTestFail", "focal", ret);
-#endif
-/*o6 code for HQFEAT-118700 by p-zhoujun33 at 2025/8/19 end*/
         } else {
             fts_ftest->test_item[FTS_SHORT_CIRCUIT_TEST].testresult = RESULT_PASS;
         }
@@ -1992,7 +2615,7 @@ int start_selftest(int type)
 /*N6 code for HQ-304306 by liaoxianguo at 2023/10/11 end*/
 
 struct test_funcs test_func_ft5672 = {
-    .ctype = {0x90, 0x92},
+    .ctype = {0x90},
     .hwtype = IC_HW_MC_SC,
     .key_num_total = 0,
     .mc_sc_short_v2 = true,
@@ -2002,3 +2625,4 @@ struct test_funcs test_func_ft5672 = {
     .start_test = start_test_ft5672,
     .save_data_private = save_data_ft5672,
 };
+

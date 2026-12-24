@@ -54,7 +54,6 @@
 enum TOUCH_SELECT {
     TOUCH_SELECT_FOCAL = 3,
     TOUCH_SELECT_GOODIX = 2,
-    TOUCH_SELETE_TIANMA = 0,
 };
 /*N6 code for HQ-301678 by dingying at 2023/09/19 end*/
 /*****************************************************************************
@@ -452,7 +451,6 @@ static int fts_ts_probe(struct spi_device *spi)
     FTS_INFO("Touch Screen(SPI-2 BUS) driver prboe...");
     spi->mode = SPI_MODE_0;
     spi->bits_per_word = 8;
-    spi->chip_select[0] = 0;
     ret = spi_setup(spi);
     if (ret < 0) {
         FTS_ERROR("spi setup fail");
@@ -496,7 +494,6 @@ static void fts_ts_remove(struct spi_device *spi)
         kfree_safe(ts_data);
     }
     FTS_FUNC_EXIT();
-    return ;
 }
 
 #if IS_ENABLED(CONFIG_PM) && FTS_PATCH_COMERR_PM
@@ -564,7 +561,7 @@ static int __init fts_ts_spi_init(void)
 	gpio_52 = gpio_get_value(DISP_ID1_DET);
 	FTS_INFO("gpio_50 = %d, gpio_52 = %d\n", gpio_50, gpio_52);
 	flag = gpio_50 << 1 | gpio_52;
-	if (flag == TOUCH_SELECT_FOCAL || flag == TOUCH_SELETE_TIANMA) {
+	if (flag == TOUCH_SELECT_FOCAL) {
 		FTS_INFO("TP is focaltech\n");
 	}  else {
 		FTS_INFO("TP is not focaltech\n");

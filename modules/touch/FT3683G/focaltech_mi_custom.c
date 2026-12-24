@@ -315,16 +315,6 @@ int fts_init_lockdown_info(u8 *buf)
     u8 lockdown_info[0x20] = {0};
     int count = 0;
     int i = 0;
-
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    struct fts_ts_data *ts_data = fts_data;
-
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, can't init lockdown");
-        return -EINVAL;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     ret = fts_flash_read(lockdown_addr, lockdown_info, sizeof(lockdown_info));
     if (ret < 0) {
         FTS_ERROR("fail to read lockdown info from tp");

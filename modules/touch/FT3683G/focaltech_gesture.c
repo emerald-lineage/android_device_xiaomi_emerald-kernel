@@ -104,6 +104,34 @@ static struct fts_gesture_st fts_gesture_data;
 /*****************************************************************************
 * Static function prototypes
 *****************************************************************************/
+/* N6 code for HQ-304378 by zhangyundan at 2023/07/12 start */
+#define	WAKEUP_OFF	                           0x04
+#define	WAKEUP_ON	                           0x05
+/* N6 code for HQ-304097 by zhangyundan at 2023/07/26 start */
+/* N6 code for HQ-310178 by zhangyundan at 2023/08/02 start */
+int fts_gesture_switch(struct input_dev *dev, unsigned int type, unsigned int code, int value)
+{
+    struct fts_ts_data *ts_data = fts_data;
+    FTS_FUNC_ENTER();
+    if (type == EV_SYN && code == SYN_CONFIG) {
+        if (value == WAKEUP_OFF) {
+            ts_data->gesture_support = DISABLE;
+            FTS_INFO("gesture disabled:%d", ts_data->gesture_support);
+            fts_update_gesture_state(fts_data, GESTURE_DOUBLETAP, false);
+            ts_data->double_click = false;
+        } else if (value == WAKEUP_ON) {
+            ts_data->gesture_support = ENABLE;
+            FTS_INFO("gesture enabled:%d", ts_data->gesture_support);
+            fts_update_gesture_state(fts_data, GESTURE_DOUBLETAP,true);
+            ts_data->double_click = true;
+        }
+    }
+    FTS_FUNC_EXIT();
+    return 0;
+}
+/* N6 code for HQ-310178 by zhangyundan at 2023/08/02 end */
+/* N6 code for HQ-304097 by zhangyundan at 2023/07/26 end */
+/* N6 code for HQ-304378 by zhangyundan at 2023/07/12 end */
 
 static ssize_t fts_gesture_show(
     struct device *dev, struct device_attribute *attr, char *buf)
@@ -416,10 +444,12 @@ void fts_gesture_recovery(struct fts_ts_data *ts_data)
 /* N6 code for HQ-310178 by zhangyundan at 2023/08/02 start */
 void fts_fod_recovery(void)
 {
-    /*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 start*/
     FTS_FUNC_ENTER();
+    if (fts_data->suspended) {
+        FTS_INFO("%s, tp is in suspend mode, write 0xD0 to 1", __func__);
+        fts_gesture_reg_write(FTS_REG_GESTURE_DOUBLETAP_ON, true);
+    }
     fts_fod_reg_write(FTS_REG_GESTURE_FOD_ON, true);
-    /*O6 code for HQ-438680 by liaoxianguo at 2024/12/30 end*/
 }
 int fts_fod_reg_write(u8 mask, bool enable)
 {
@@ -590,6 +620,9 @@ int fts_gesture_init(struct fts_ts_data *ts_data)
     __set_bit(KEY_GESTURE_Z, input_dev->keybit);
 
     fts_create_gesture_sysfs(ts_data->dev);
+/* N6 code for HQ-304378 by zhangyundan at 2023/07/12 start */
+    input_dev->event = fts_gesture_switch;
+/* N6 code for HQ-304378 by zhangyundan at 2023/07/12 end */
     memset(&fts_gesture_data, 0, sizeof(struct fts_gesture_st));
     ts_data->gesture_bmode = GESTURE_BM_REG;
     ts_data->gesture_support = FTS_GESTURE_EN;

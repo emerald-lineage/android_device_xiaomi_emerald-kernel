@@ -172,41 +172,6 @@ static int fts_ft5008_flash_write_buf(u32 saddr, u8 *buf, u32 len, u32 delay)
     ecc_in_host = (int)fts_ft5008_crc16_calc_host(buf, len);
     return ecc_in_host;
 }
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-void fts_spidebug_recovery(void)
-{
-    u8 cmd_0[] = {0x70, 0x55, 0xaa};
-    u8 cmd_1[] = {0x70, 0x04, 0xfb, 0x80, 0x07, 0x00, 0x00};
-    u8 cmd_2[] = {0x71, 0x00, 0x00, 0x00, 0x00};
-    u8 cmd_3[] = {0x70, 0x07, 0xf8, 0x00, 0x07, 0x00, 0x00, 0x5a, 0x5a, 0x00, 0x00};
-    u8 cmd_4[] = {0x70, 0x0a, 0xf5};
-    u8 id[3] = {0};
-    int i = 0;
-
-    for(i = 0; i < 3; i++) {
-        fts_reset_proc(0);
-        mdelay(2);
-
-        fts_bus_transfer_direct(cmd_0, sizeof(cmd_0), NULL, 0);
-        msleep(1);
-        fts_bus_transfer_direct(cmd_1, sizeof(cmd_1), NULL, 0);
-        msleep(1);
-        fts_bus_transfer_direct(cmd_2, sizeof(cmd_2), NULL, 0);
-        msleep(1);
-        fts_bus_transfer_direct(cmd_3, sizeof(cmd_3), NULL, 0);
-        msleep(1);
-        fts_bus_transfer_direct(cmd_4, sizeof(cmd_4), NULL, 0);
-
-        msleep(20);
-        id[0] = 0x90;
-        fts_read(id, 1, &id[1], 2);
-        if(id[1] == 0x36 && id[2] == 0xB3) {
-            break;
-        }
-        msleep(10);
-    }
-}
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
 
 /************************************************************************
 * Name: fts_ft5008_upgrade
@@ -298,9 +263,6 @@ fw_reset:
     if (ret < 0) {
         FTS_ERROR("reset to normal boot fail");
     }
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    fts_spidebug_recovery();
-/* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
     return -EIO;
 }
 

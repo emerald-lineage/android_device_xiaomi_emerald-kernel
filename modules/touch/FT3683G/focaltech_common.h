@@ -136,19 +136,6 @@
 #define FTS_REG_EDGE_FILTER_LEVEL           0x8d
 #define FTS_REG_ORIENTATION                 0x8C
 /*N6 code for HQ-302671 by dingying at 2023/08/08 end*/
-/*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 start*/
-#define FTS_NOMAL_EDGE_FILTER_LEVEL         0xB7     //50:defult  60:strong 30:weak  10~80:Customize
-#define FTS_NOMAL_CUST_FILTER_LEVEL         0xB8     //10~80:Customize
-#define FTS_CUST_EDGE_MIN                   10
-#define FTS_EDGE_FILTER_DEF                 50
-#define FTS_EDGE_FILTER_STRONG              60
-#define FTS_EDGE_FILTER_WEAK                30
-#define FTS_SET_LONG_VALUE                  48
-#define FTS_NOMAL_EDGE_DEF_CMD              0x01
-#define FTS_NOMAL_EDGE_STRONG_CMD           0x02
-#define FTS_NOMAL_EDGE_WEAK_CMD             0x03
-#define FTS_NOMAL_EDGE_CUST_CMD             0x04
-/*O6 code for HQ-437761 by liaoxianguo at 2024/12/26 end*/
 /* N6 code for HQ-330294 by liaoxianguo at 2023/9/21 start */
 #define FTS_REG_HDLEMODE                    0x8E
 /* N6 code for HQ-330294 by liaoxianguo at 2023/9/21 end */

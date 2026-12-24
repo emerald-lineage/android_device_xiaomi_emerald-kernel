@@ -65,7 +65,7 @@
 #include <linux/dma-mapping.h>
 #include "focaltech_common.h"
 /* N6 code for HQ-304097 by zhangyundan at 2023/7/26 start */
-#include "../xiaomi/xiaomi_touch.h"
+#include "xiaomi_touch.h"
 /* N6 code for HQ-304097 by zhangyundan at 2023/7/26 end */
 
 /*****************************************************************************

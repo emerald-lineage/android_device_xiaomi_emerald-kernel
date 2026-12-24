@@ -458,13 +458,6 @@ static ssize_t fts_hw_reset_show(
     struct input_dev *input_dev = ts_data->input_dev;
     ssize_t count = 0;
 
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 start */
-    if (ts_data->fw_loading) {
-        FTS_INFO("fw upgrade in process, can't reset");
-        return -EINVAL;
-    }
-    /* N6 code for HQ-330297 by liaoxianguo at 2023/9/20 end */
-
     mutex_lock(&input_dev->mutex);
     fts_reset_proc(0);
     count = snprintf(buf, PAGE_SIZE, "hw reset executed\n");

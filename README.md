@@ -9,16 +9,19 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `dtb/mt6789.dtb` | stock `vendor_boot.img` dtb |
 | `dtbo.img` | stock `dtbo.img` |
 | `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130) |
-| `vendor_ramdisk/{xiaomi,switch_class,ft3683g,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
+| `vendor_ramdisk/{xiaomi,switch_class,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
+| `vendor_ramdisk/ft3683g.ko` | FT3683G из emerald510 (B133), та же сборка, что в `vendor_dlkm/` (recovery-копия) |
 
 vendor_dlkm, system_dlkm and odm_dlkm images are not here: the device tree ships the stock partition images
-(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with three modules replaced, see below), so their modules come with them.
+(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with five modules replaced, see below), so their modules come with them.
 Note that zram/zsmalloc exist in both vendor_ramdisk and system_dlkm with different contents (as on stock).
 
-`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec}.ko` are modules as built (clang r547379, then
-`llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald patch-images.py puts them into
-vendor_dlkm.img in place of the stock ones. Sources: `modules/soc_temp_lvts/` (LVTS: resume fix) and
-`modules/display_stack/` (display stack P2: backlight_cooling, mtk_disp_sec, B130).
+`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec,thermal_interface,ft3683g}.ko` are modules as
+built (clang r547379, then `llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald
+patch-images.py puts them into vendor_dlkm.img in place of the stock ones. Sources:
+`modules/soc_temp_lvts/` (LVTS: resume fix), `modules/display_stack/` (display stack P2: backlight_cooling,
+mtk_disp_sec, B130), `modules/thermal_interface/` (B131), `modules/touch/FT3683G/` (B133: FOD, double tap,
+multitouch — tested).
 
 ## modules/
 
@@ -31,7 +34,7 @@ vendor_dlkm.img in place of the stock ones. Sources: `modules/soc_temp_lvts/` (L
 | `sched_stack/` | 4 модуля планировщика без metis/mi_schedule (B128) |
 | `g2_stack/` | powerhal_cpu_ctrl, mtk_perf_ioctl, mtk_peak_power_budget + ранний G2-стек (B117–B128) |
 | `charging_hq/` | 8 модулей hq_chg (собраны, не тестировались) + исходник main_chg (не слинкован) |
-| `touch/` | GT9916 / FT3683G из tanzanite (собраны/сверены, не тестировались) |
+| `touch/` | FT3683G из emerald510 (B133, прошит/проверен: FOD, дабл-тап, мультитач); GT9916 из tanzanite — WIP, не тестировался |
 | `mali_stack/` | скрипты сборки/сверки Mali трио r54p0/r54p1 (B108) |
 | `tools/` | ko_exports.py, cmp_mod.py, cmp_cfi.py, make_symvers.py и др. |
 
