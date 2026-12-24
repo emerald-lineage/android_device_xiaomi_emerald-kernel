@@ -1,0 +1,106 @@
+--- /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_panel_ext.h	2026-12-19 14:17:17.989593391 +0300
++++ compat/mediatek_v2/mtk_panel_ext.h	2026-12-24 19:27:37.615246305 +0300
+@@ -19,7 +19,7 @@
+ 
+ #define RT_MAX_NUM 10
+ #define ESD_CHECK_NUM 3
+-#define MAX_TX_CMD_NUM 40
++#define MAX_TX_CMD_NUM 20 /* stock305: mtk_ddic_dsi_msg arrays 20 */
+ #define LP_MODE_CMD_NUM_LIMITITION 25
+ #define MAX_RX_CMD_NUM 20
+ #define READ_DDIC_SLOT_NUM 6
+@@ -381,15 +381,12 @@
+ };
+ 
+ struct mtk_panel_dsc_ext_pps_cfg {
++	/* stock 305 layout: no *_count fields (40 bytes) */
+ 	unsigned int enable;
+ 	unsigned int *rc_buf_thresh;
+-	unsigned int rc_buf_thresh_count;
+ 	unsigned int *range_min_qp;
+-	unsigned int range_min_qp_count;
+ 	unsigned int *range_max_qp;
+-	unsigned int range_max_qp_count;
+ 	int *range_bpg_ofs;
+-	unsigned int range_bpg_ofs_count;
+ };
+ 
+ 
+@@ -474,15 +471,11 @@
+ };
+ 
+ struct dynamic_fps_params {
++	/* stock 305 layout: 4 scalar fields, dfps table at +0x10 */
+ 	unsigned int switch_en;
+ 	unsigned int vact_timing_fps;
+ 	unsigned int data_rate;
+-//#ifdef CONFIG_BUILD_TARGET_OBSIDIAN
+-	unsigned int cmds_counts_switch_fps;
+-	unsigned int short_dfps_cmds_counts;
+-	unsigned int short_dfps_cmds_start_index;
+-	unsigned int long_dfps_cmds_counts;
+-//#endif
++	unsigned int data_rate_khz;
+ 	struct dfps_switch_cmd dfps_cmd_table[MAX_DYN_CMD_NUM];
+ };
+ 
+@@ -650,12 +643,6 @@
+ 
+ 	struct mtk_panel_cm_params cm_params;
+ 	struct mtk_panel_spr_params spr_params;
+-#ifdef CONFIG_MI_DISP_FOD_SYNC
+-	/*block backlight until aod disapper*/
+-	int bl_sync_enable;
+-	/*delay to set doze_brightness*/
+-	int aod_delay_enable;
+-#endif
+ 	enum MTK_PANEL_ROTATION rotate;
+ 	bool is_support_od;
+ 	bool is_support_dmr;
+@@ -690,6 +677,11 @@
+ 	/* update by ddic*/
+ 	unsigned int cur_skip_vblank;
+ 	unsigned int cur_te_duration;
++#ifdef CONFIG_MI_DISP_FOD_SYNC
++	/* stock 305 layout: these two are at the very end */
++	int bl_sync_enable;
++	int aod_delay_enable;
++#endif
+ };
+ 
+ struct mtk_panel_ext {
+@@ -731,8 +723,6 @@
+ 		void *handle, unsigned int level);
+ 	int (*set_backlight_grp_cmdq_v2)(void *dsi_drv, mtk_dsi_ddic_cmd cb,
+ 		void *handle, unsigned int level, struct mtk_dsi_cmd_option *cmd_opt);
+-	int (*get_sn_info)(struct drm_panel *panel, char *buf, size_t size);
+-	int (*set_gray_by_temperature)(struct drm_panel *panel, int level);
+ 	int (*reset)(struct drm_panel *panel, int on);
+ 	int (*ata_check)(struct drm_panel *panel);
+ 	int (*ext_param_set)(struct drm_panel *panel,
+@@ -925,7 +915,6 @@
+ 	int (*get_panel_dynamic_fps)(struct drm_panel *panel, u32 *fps);
+ 	int (*fps_switch_mode_set_cmdq)(struct drm_panel *panel, void *dsi_drv,
+ 			    dcs_write_gce cb, void *handle);
+-	void (*panel_set_dc)(struct drm_panel *panel, bool enable);
+ 	bool (*panel_get_dc)(struct drm_panel *panel);
+ 	void (*set_dc_backlight)(struct drm_panel *panel, int brightness);
+ 	int (*panel_pwm_demura_gain_update)(struct drm_panel *panel, int high_brightness);
+@@ -953,14 +942,13 @@
+ 	int (*panel_fod_lhbm_init)(struct mtk_dsi * dsi);
+ 	int (*doze_suspend)(struct drm_panel *panel, void *dsi_drv, dcs_write_gce cb, void *handle);
+ 	int (*fod_state_check)(void *dsi_drv, dcs_write_gce cb, void *handle);
+-	int (*set_only_aod_backlight)(struct drm_panel *panel, int doze_brightness);
+-	int (*backlight_for_calibration)(struct drm_panel *panel, unsigned int level);
++	/* stock 305 tail order */
+ 	int (*set_lhbm_fod)(struct mtk_dsi *dsi, enum local_hbm_state);
+-/*O6 code for HQ-392826 by zhaobeidou at 2024/07/11 start*/
+ #ifdef CONFIG_MI_ESD_SUPPORT
+ 	void (*esd_restore_backlight)(struct mtk_dsi *dsi, struct drm_panel *panel);
+ #endif
+-/*O6 code for HQ-392826 by zhaobeidou at 2024/07/11 end*/
++	int (*backlight_for_calibration)(struct drm_panel *panel, unsigned int level);
++	int (*set_only_aod_backlight)(struct drm_panel *panel, int doze_brightness);
+ };
+ 
+ void mtk_panel_init(struct mtk_panel_ctx *ctx);

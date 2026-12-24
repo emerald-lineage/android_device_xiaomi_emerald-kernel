@@ -1,0 +1,66 @@
+# panel-n6-41/n6-42 source build for emerald 6.12 (B129)
+
+`vendor_ramdisk/panel-n6-41-02-0b-dsc-vdo.ko` and `panel-n6-42-0d-0a-dsc-vdo.ko` are now built from
+source (instead of binary-patching the stock 305 modules, which was `modules/panel_lhbm/`, B109/B115).
+Both fixes are in the source:
+
+- **B109:** `lcm_setbacklight_cmdq()` no longer overwrites `last_bl_level` with 0 on screen-off, so
+  FOD wake takes the last non-zero brightness;
+- **B115 (n6-42):** `panel_set_lhbm_fod()` always uses the `0x51 01 47` local-HBM enable path (the
+  `lhbm_enter_*_max` branch >326 omits `0x51`; the three tables were removed from the source).
+
+## Source and ABI
+
+| File | Source |
+|---|---|
+| `panel-n6-41-02-0b-dsc-vdo.c`, `panel-n6-42-0d-0a-dsc-vdo.c` | [MiCode/Xiaomi_Kernel_OpenSource](https://github.com/MiCode/Xiaomi_Kernel_OpenSource) `emerald_r-u-oss` `b183d9c`, `drivers/gpu/drm/panel/` (GPL-2.0), adapted to 6.12: `mediatek_v2/v1/...` include paths, `mtk_ddic_dsi_send_cmd()` 2 args, `-Wno-frame-larger-than`, B109/B115 in source |
+| `compat/mediatek_v2/` | three tanzanite headers overridden for the **stock 305 display stack ABI** (see `compat/README.md`): `mtk_panel_ext.h`, `v1/mtk_dsi.h`, `v1/mi_disp/mi_dsi_panel.h` |
+
+Stock 305 ABI facts used by `compat/` (checked against the stock `.ko` symbols, relocations and disasm):
+
+- `struct mtk_panel_params`: `0x10338` (tanzanite `0x10388`) — `dynamic_fps_params` has 4 fields
+  (`data_rate_khz`, no 4 counts), `mtk_panel_dsc_ext_pps_cfg` has no `*_count` fields (40 B), and
+  `bl_sync_enable`/`aod_delay_enable` are at the very end of the struct;
+- `struct mtk_panel_funcs`: `0x3d8` (tanzanite `0x3f0`) — no `get_sn_info`/`set_gray_by_temperature`
+  and one field less before `panel_set_gir_on`; tail order `panel_fod_lhbm_init`, `doze_suspend`,
+  `fod_state_check`, `set_lhbm_fod`, `esd_restore_backlight`, `backlight_for_calibration`,
+  `set_only_aod_backlight`; `panel_elvss_control` at `0x2b8` is implemented (the stock core calls this
+  slot without a NULL check; n6-41 sends `0x53 20`, n6-42 sends `0x53 28` when `en`);
+- `struct mtk_ddic_dsi_msg` uses `MAX_TX_CMD_NUM=20` (size `0x2a8`; tanzanite has 40);
+- `struct mtk_dsi`/`mi_cfg` offsets: `panel` `0x10d0`, `local_hbm_enabled` `0x15cf`, `lhbm_en`
+  `0x15d0`, `lhbm_ui_ready_delay_frame` `0x15e4`, `..._aod` `0x15e8`, `display_type` `0x16a8`;
+- data aligned with stock 305 6.12: DSC `range_min_qp`/`range_max_qp` tables and n6-42 ESD check
+  (`0x0a/1/0x9c`).
+
+## Build and checks
+
+Stand used (outside the repo): `/mnt/ssd/kernel-src/n6panel/` — `M/drivers/gpu/drm/panel/` with
+these `.c`, `Makefile`, `include ->` tanzanite `drivers/gpu/drm/panel/include`, and
+`M/drivers/gpu/drm/mediatek/mediatek_v2` as a symlink farm on tanzanite `mediatek_v2` with the three
+files from `compat/mediatek_v2/` copied in; `build10.log`. Build only in the memory-protected user
+unit (`emerald-kernel-mod`), same kernel out tree as `soc_temp_lvts`:
+
+    systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
+      -p OOMScoreAdjust=800 -p MemoryHigh=11G -p OOMPolicy=continue -p Nice=10 \
+      /mnt/ssd/kernel-src/n6panel/build.sh
+    llvm-strip --strip-debug panel-n6-*.ko
+
+Before loading, compare with the stock modules from `vendor_ramdisk` history:
+`../soc_temp_lvts/ko_versions.py` and `cfi_hashes.py` (imports 50/50 CRC equal, kCFI 36/36 common
+functions hash diffs 0, `panel_elvss_control` `0x1b83c534`, `init_module` `0x6fbb3035`); the `.data`
+section (`ext_params` `0x10338`) is byte-for-byte equal to stock for n6-41 (n6-42 differs only by the
+removed B115 `lhbm_enter_*_max` tables).
+
+Built modules (stripped, in `vendor_ramdisk/`):
+```
+1031e106e69fa7ef255541989397b910c481ff59664b617e92c1fa762c1d671d  panel-n6-41-02-0b-dsc-vdo.ko  (294 104 B)
+85bb95febc454fc82faf15218e46eb1f69ed859337f50978caa0ade991907268  panel-n6-42-0d-0a-dsc-vdo.ko  (278 032 B)
+```
+
+## Phone test (24.12, 2.27 test vendor_boot)
+
+Flashed in `vendor_boot_a` from bootloader, booted `_a`: both modules `init_module returned 0`,
+`lcm_probe+`, `lcm_setbacklight_cmdq`, `panel_fod_lhbm_init enter`; display 1080x2400, 120/90/60 Hz,
+brightness works; no new AVC/FATAL/Oops/WARNING; manual FOD screen-off test (brightness >326 and <326)
+OK. Logs: `~/projects/emerald-buildnotes/logs/phone/2026-12-24-1935-panel-n6/`; report
+`reports/task-B129-panel-n6-compat.md`.

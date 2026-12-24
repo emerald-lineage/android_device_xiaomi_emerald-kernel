@@ -1,0 +1,41 @@
+obj-m += panel-n6-41-02-0b-dsc-vdo.o panel-n6-42-0d-0a-dsc-vdo.o
+ccflags-y += -Wno-frame-larger-than
+ccflags-y += -DCONFIG_MI_DISP=1 -DCONFIG_MI_DISP_LHBM=1 -DCONFIG_MI_DISP_VDO_AOD=1 \
+             -DCONFIG_MI_DISP_FOD_SYNC=1 -DCONFIG_MI_ESD_SUPPORT=1 -DCONFIG_MI_DISP_NOTIFIER=1 \
+             -DCONFIG_MTK_ROUND_CORNER_SUPPORT=1 -DCONFIG_MTK_CMDQ_MBOX_EXT=1 \
+             -I$(DEVICE_MODULES_PATH)/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/v1 \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/v1/mi_disp \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2 \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/panel/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mtk-interconnect \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/mailbox \
+             -I$(DEVICE_MODULES_PATH)/drivers/interconnect \
+             -I$(DEVICE_MODULES_PATH)/drivers/iommu \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mminfra \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmp \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/spi_slave_drv \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/bridge \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/clkbuf/src \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdvfs \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/pmic \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/tinysys_scmi \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/vcp/rv \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/vcp/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps \
+             -I$(DEVICE_MODULES_PATH)/drivers/devfreq \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/leds \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/leds/$(MTK_PLATFORM) \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/iommu \
+             -I$(DEVICE_MODULES_PATH)/drivers/iommu/arm/arm-smmu-v3 \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mml \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/dpc \
+             -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek \
+             -I$(srctree)/drivers/gpu/drm \
+             -I$(srctree)/drivers/gpu/drm/display
