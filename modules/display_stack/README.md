@@ -13,8 +13,16 @@ tanzanite-w-oss (`MTK_kernel_device_modules aca9354`, `Xiaomi_Kernel_OpenSource 
   `drivers/thermal/mediatek`, `drivers/gpu/drm/panel` (6 альтернативных панелей + `include/`),
   `Xiaomi_Kernel_OpenSource/drivers/gpu/drm/display`. Панели `n6-41/42` — в `modules/panel_n6/`
   (собираются тем же ABI, без compat-заголовков).
-- `patches/mtk_debug.c.patch` — единственная правка исходника: `EXPORT_SYMBOL(mtk_ddic_dsi_send_cmd)`
-  в `v1/mtk_debug.c` (в tanzanite экспорт убран, а панели n6 его вызывают; в стоке 305 экспорт был).
+- `patches/mtk_debug.c.patch` — `EXPORT_SYMBOL(mtk_ddic_dsi_send_cmd)` в `v1/mtk_debug.c`
+  (в tanzanite экспорт убран, а панели n6 его вызывают; в стоке 305 экспорт был).
+- `patches/mtk_dsi.c.patch` — в VFP-ветке `mtk_dsi_timing_change` (переключение 60↔90↔120) возвращена
+  команда DDIC из `dyn_fps.dfps_cmd_table` (у n6-42 `0x6c`, у n6-41 `0x2f`; режим 60/90/120) через VM-команду
+  (`mipi_dsi_dcs_write_gce`, функция `mtk_dsi_send_switch_cmd_vdo`): в tanzanite вызов только под
+  `CONFIG_BUILD_TARGET_TANZANITE`, а `_dyn` в работающем VDO команду не передаёт. Причина бага B132:
+  панель на 120 Гц работала с чужим режимом DDIC (темнее, бандинг, сильнее у минимума яркости). Первый
+  вариант (`c3bc2339…`, `b4975c96…`) использовал `_dyn` и не помог. Проверено 24.12 на телефоне (2.27):
+  образ `vendor_boot-display.img` `503fa30c89811e73b927bfbb685da75458050fdb95eb8c3b779094c819448508`
+  прошит в `vendor_boot_a`, 120 Гц на низкой яркости — норма, dmesg/logcat без ошибок.
 - `common.mk`, `mgk_defs.mk`, `gen_defs.py`, `symvers.py`, `build.sh`, `build_all.sh`,
   `build_panels.sh` — стенд сборки (`/mnt/ssd/kernel-src/display-stack`): shadow-ферма симлинков
   поверх клона tanzanite, отдельный `display.symvers`, сборка в юните `emerald-kernel-mod`
@@ -55,7 +63,7 @@ tanzanite-w-oss (`MTK_kernel_device_modules aca9354`, `Xiaomi_Kernel_OpenSource 
 | drm_display_helper.ko | 280368 | `afd345773935ff3635d7961535cacffa346fd228abbf9688c581e25831426b67` |
 | leds-mtk-disp.ko | 20928 | `13bed868153305dd1887a845f97a3ad16d929214132264b056e1c348c4dcad40` |
 | leds-mtk-pwm.ko | 18272 | `fc5b0a82ad8c6178b68819e48443c5b54eecba686964f768e7ad56e92f6fcd4f` |
-| mediatek_drm_v1.ko | 7137136 | `7dd3e4c7ff4a7b1465fbbf9d6af2c3a3e43bb0ad8e02374cfbb0d0d2048e5546` |
+| mediatek_drm_v1.ko | 7137376 | `7b9f3484ae1feadadf388632a6c8be1f003d71287eafdfabc51c297260a3ce7d` |
 | mtk_disp_notify.ko | 17784 | `1f50926e17c27ac195276911655b223dd9477d9b810a8096e69d3c7076a29e56` |
 | mtk_disp_sec.ko | 42144 | `f76ec061cf0cf12cb4247d930297858c5617aae5edbe50d1b061595dbb06a4dc` |
 | mtk_panel_ext.ko | 18912 | `f4110d1a129c862aee9b66947c0365f6dd2a6b55f85909bd205ecfa76d26f7ab` |
