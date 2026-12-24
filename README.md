@@ -8,21 +8,32 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `kernel-uapi-headers.tar.gz` | ci.android.com build 13847919 `kernel_aarch64/kernel-uapi-headers.tar.gz` |
 | `dtb/mt6789.dtb` | stock `vendor_boot.img` dtb |
 | `dtbo.img` | stock `dtbo.img` |
-| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery); `panel-n6-41/42` are built from source (`modules/panel_n6/`, see its README) with the B109/B115 LHBM fixes in source and stock-305 ABI compat headers |
+| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130) |
 | `vendor_ramdisk/{xiaomi,switch_class,ft3683g,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
 
-vendor_dlkm, system_dlkm and odm_dlkm are not here: the device tree ships the stock partition images
-(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with one module replaced, see below), so their modules come with them. Note that zram/zsmalloc exist
-in both vendor_ramdisk and system_dlkm with different contents (as on stock).
+vendor_dlkm, system_dlkm and odm_dlkm images are not here: the device tree ships the stock partition images
+(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with three modules replaced, see below), so their modules come with them.
+Note that zram/zsmalloc exist in both vendor_ramdisk and system_dlkm with different contents (as on stock).
 
-`modules/soc_temp_lvts/` is the source of the MediaTek LVTS thermal driver, built out of tree for this
-kernel (see its README). `vendor_dlkm/soc_temp_lvts.ko` is that module as built (clang r547379, then
-`llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald patch-images.py puts it into
-vendor_dlkm.img in place of the stock one.
+`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec}.ko` are modules as built (clang r547379, then
+`llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald patch-images.py puts them into
+vendor_dlkm.img in place of the stock ones. Sources: `modules/soc_temp_lvts/` (LVTS: resume fix) and
+`modules/display_stack/` (display stack P2: backlight_cooling, mtk_disp_sec, B130).
 
-`modules/panel_n6/` holds the sources and stock-305 compat headers of the two panel modules
-(`panel-n6-41-02-0b-dsc-vdo.ko`, `panel-n6-42-0d-0a-dsc-vdo.ko`) in `vendor_ramdisk/`; B109/B115 are in
-the source, the old binary-patch `modules/panel_lhbm/` is gone (see `modules/panel_n6/README.md`).
+## modules/
+
+| Каталог | Содержимое |
+|---|---|
+| `display_stack/` | P2 display-стек 6.12 из tanzanite-w-oss: 11 модулей (9 vendor_boot + backlight_cooling + mtk_disp_sec) + 6 панелей + сборка/ABI/проверки (B130) |
+| `panel_n6/` | исходники `panel-n6-41/42` (emerald510, B109/B115 в исходнике); для P2 собираются против ABI tanzanite без compat-заголовков |
+| `soc_temp_lvts/` | LVTS из tanzanite: suspend/resume fix (B6), `vendor_dlkm/soc_temp_lvts.ko` |
+| `gpu_stack/` | 18 GPU/met-модулей из tanzanite (G1, B112) |
+| `sched_stack/` | 4 модуля планировщика без metis/mi_schedule (B128) |
+| `g2_stack/` | powerhal_cpu_ctrl, mtk_perf_ioctl, mtk_peak_power_budget + ранний G2-стек (B117–B128) |
+| `charging_hq/` | 8 модулей hq_chg (собраны, не тестировались) + исходник main_chg (не слинкован) |
+| `touch/` | GT9916 / FT3683G из tanzanite (собраны/сверены, не тестировались) |
+| `mali_stack/` | скрипты сборки/сверки Mali трио r54p0/r54p1 (B108) |
+| `tools/` | ko_exports.py, cmp_mod.py, cmp_cfi.py, make_symvers.py и др. |
 
 Stock vendor_boot bootconfig (for reference): `kernel.rcu_nocbs=all kernel.rcutree.enable_rcu_lazy=1
 kernel.rcupdate.rcu_cpu_stall_cputime=1`; vendor cmdline `bootopt=64S3,32N2,64N2 bootconfig`.

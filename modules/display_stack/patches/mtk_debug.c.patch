@@ -1,0 +1,10 @@
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/v1/mtk_debug.c	2026-12-19 14:17:17.995385284 +0300
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/v1/mtk_debug.c	2026-12-24 20:07:24.313769755 +0300
+@@ -1532,6 +1532,7 @@
+ 
+ 	return ret;
+ }
++EXPORT_SYMBOL(mtk_ddic_dsi_send_cmd);
+ 
+ #ifdef CONFIG_MI_DISP
+ int mtk_ddic_dsi_send_cmd_with_lock(struct mtk_ddic_dsi_msg *cmd_msg,

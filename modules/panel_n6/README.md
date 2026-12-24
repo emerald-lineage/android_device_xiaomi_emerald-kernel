@@ -64,3 +64,12 @@ Flashed in `vendor_boot_a` from bootloader, booted `_a`: both modules `init_modu
 brightness works; no new AVC/FATAL/Oops/WARNING; manual FOD screen-off test (brightness >326 and <326)
 OK. Logs: `~/projects/emerald-buildnotes/logs/phone/2026-12-24-1935-panel-n6/`; report
 `reports/task-B129-panel-n6-compat.md`.
+
+## P2 (B130): сборка против ABI tanzanite (без compat)
+
+С P2 (display-стек 6.12 из tanzanite, `modules/display_stack/`) ядро `mediatek_drm_v1`/`mtk_panel_ext`
+собрано из tanzanite против его родного ABI (`mtk_panel_params` 0x10388, `MAX_TX_CMD_NUM=40`), поэтому
+`vendor_ramdisk/panel-n6-41/42` пересобраны из этих же `.c` **без** compat-заголовков (обычный
+`build_panels.sh` из `modules/display_stack`: shadow-дерево tanzanite, `-I .../mediatek_v2/v1` до
+родительских). `compat/` остаётся для сборки против стокового ядра 305 и как справка по отличиям ABI.
+Новые sha256: n6-41 `254b3022…` (291 640 Б), n6-42 `4e317d5b…` (275 504 Б); см. `modules/display_stack/README.md`.
