@@ -346,7 +346,6 @@ static void lcm_panel_init(struct lcm *ctx)
 	mdelay(5);
 	gpiod_set_value(ctx->reset_gpio, 1);
 	mdelay(20);
-	devm_gpiod_put(ctx->dev, ctx->reset_gpio);
 
 	lcm_dcs_write_seq_static(ctx, 0x03, 0x01);
 /* N6 code for HQ-311093 by zhangyundan at 2023/08/09 start */
@@ -631,15 +630,7 @@ static int panel_ext_reset(struct drm_panel *panel, int on)
 {
 	struct lcm *ctx = panel_to_lcm(panel);
 	pr_info(" %s start \n", __func__);
-	ctx->reset_gpio =
-		devm_gpiod_get(ctx->dev, "reset", GPIOD_OUT_HIGH);
-	if (IS_ERR(ctx->reset_gpio)) {
-		dev_err(ctx->dev, "%s: cannot get reset_gpio %ld\n",
-			__func__, PTR_ERR(ctx->reset_gpio));
-		return PTR_ERR(ctx->reset_gpio);
-	}
 	gpiod_set_value(ctx->reset_gpio, on);
-	devm_gpiod_put(ctx->dev, ctx->reset_gpio);
 
 	return 0;
 }
@@ -1586,15 +1577,7 @@ static int panel_power_down(struct drm_panel *panel)
 {
 	struct lcm *ctx = panel_to_lcm(panel);
 	udelay(2000);
-	ctx->reset_gpio =
-		devm_gpiod_get(ctx->dev, "reset", GPIOD_OUT_HIGH);
-	if (IS_ERR(ctx->reset_gpio)) {
-		dev_err(ctx->dev, "%s: cannot get reset_gpio %ld\n",
-			__func__, PTR_ERR(ctx->reset_gpio));
-		return PTR_ERR(ctx->reset_gpio);
-	}
 	gpiod_set_value(ctx->reset_gpio, 0);
-	devm_gpiod_put(ctx->dev, ctx->reset_gpio);
 	udelay(1000);
 
 	//VDD 1.2V -> 0
@@ -1904,7 +1887,6 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 			__func__, PTR_ERR(ctx->reset_gpio));
 		return PTR_ERR(ctx->reset_gpio);
 	}
-	devm_gpiod_put(dev, ctx->reset_gpio);
 
 	ctx->prepared = true;
 	ctx->enabled = true;

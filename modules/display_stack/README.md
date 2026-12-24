@@ -60,8 +60,11 @@ tanzanite-w-oss (`MTK_kernel_device_modules aca9354`, `Xiaomi_Kernel_OpenSource 
 | mtk_disp_sec.ko | 42144 | `f76ec061cf0cf12cb4247d930297858c5617aae5edbe50d1b061595dbb06a4dc` |
 | mtk_panel_ext.ko | 18912 | `f4110d1a129c862aee9b66947c0365f6dd2a6b55f85909bd205ecfa76d26f7ab` |
 | pwm-mtk-disp.ko | 31152 | `6cfb3dd46e791d6e4705a777137184cdc4ed1e3f23312c2d13a206360f2b72b4` |
-| panel-n6-41-02-0b-dsc-vdo.ko | 291640 | `254b3022fe79c528e670b934fc4dc1c151b484ea030a2d644dc0dbcfc59a0a9b` |
-| panel-n6-42-0d-0a-dsc-vdo.ko | 275504 | `4e317d5ba31095185a3fc6cbd54f05f5f728dcc94f64639f432c4ea2ae6f70e3` |
+| thermal_interface.ko | 155368 | `083a789f85cd4fd8c8ca33ea21b3fba27c7c31eddd890a7c8a21d920c803e4e1` |
+
+`thermal_interface.ko` — фикс шума отсутствующих зон (исходник и проверка: `modules/thermal_interface/README.md`), в `vendor_dlkm`.
+| panel-n6-41-02-0b-dsc-vdo.ko | 290904 | `fb8fc3b156615967f9d369d540dce41843aa995e71bb5cf7b1fdcf89da024e44` |
+| panel-n6-42-0d-0a-dsc-vdo.ko | 274832 | `b3925845adbd7d65c16c7a6b7bb5566c436298d91fb754bf5df7c6684c0f7de1` |
 | panel-alpha-jdi-nt36672e-cphy-vdo.ko | 349408 | `1989444ac19766613c26ed43363562f992a6acd3c5cc357219254f0c949ae439` |
 | panel-alpha-jdi-nt36672e-vdo-120hz-hfp.ko | 631872 | `36ad08a6fffc0c954c9ebdb022e7b073137eff6093ce809c64869f4a8fd9fe64` |
 | panel-nt37801-cmd-fhd-10bit.ko | 247416 | `be12b05f8accdf1446d4e08bbc1c24c7b2e37f7214b1cf9e088fab568c74c967` |

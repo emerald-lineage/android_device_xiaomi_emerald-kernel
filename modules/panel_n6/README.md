@@ -73,3 +73,13 @@ OK. Logs: `~/projects/emerald-buildnotes/logs/phone/2026-12-24-1935-panel-n6/`; 
 `build_panels.sh` из `modules/display_stack`: shadow-дерево tanzanite, `-I .../mediatek_v2/v1` до
 родительских). `compat/` остаётся для сборки против стокового ядра 305 и как справка по отличиям ABI.
 Новые sha256: n6-41 `254b3022…` (291 640 Б), n6-42 `4e317d5b…` (275 504 Б); см. `modules/display_stack/README.md`.
+
+## devm_gpiod_put WARNING (24.12)
+
+The stock/tanzanite panel code called `devm_gpiod_put(ctx->dev, ctx->reset_gpio)` in `lcm_panel_init()`,
+in `panel_ext_reset()`, in `panel_power_down()` and right after the probe's `devm_gpiod_get()` — the
+same managed descriptor was released several times, so every resume logged a `devm_gpiod_put`
+WARNING from `gpiolib-devres.c` and later calls used an already released descriptor. Now the reset
+GPIO is requested once in probe (`devm_gpiod_get`) and kept for the driver lifetime; the init/reset/
+power-down paths only call `gpiod_set_value()`. Both n6-41 and n6-42 are fixed. Rebuilt against the P2
+(tanzanite) ABI: n6-41 `fb8fc3b1…` (290 904 B), n6-42 `b3925845…` (274 832 B); imports 50/50, kCFI 0 diffs.

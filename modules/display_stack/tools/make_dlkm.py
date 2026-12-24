@@ -40,9 +40,9 @@ def _replace_inline(image, path, content):
 m.replace_file = _replace_inline
 m.MY_DIR = OUT; m.IMAGES_DIR = OUT; m.ANDROID_ROOT = '/home/ramdll/lineage'
 patches = []
-for n in ('backlight_cooling', 'mtk_disp_sec'):
+for n in ('backlight_cooling', 'mtk_disp_sec', 'thermal_interface'):
     p = os.path.join(STR, n + '.ko')
     patches.append(('file', '/lib/modules/' + n + '.ko', p, sha(p)))
-assert len(patches) == 2
+assert len(patches) == 3
 m.PATCHES = {'vendor_dlkm.img': ('vendor_dlkm-display.img', patches)}
 m.main()
