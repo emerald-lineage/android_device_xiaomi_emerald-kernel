@@ -14432,6 +14432,22 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		 */
 		cmdq_pkt_clear_event(handle, mtk_crtc->gce_obj.event[EVENT_DSI_SOF]);
 		mtk_dsi_send_switch_cmd_vdo(dsi, handle, mtk_crtc, src_mode);
+		/* emerald: re-send current backlight on 60<->120 switch so the panel's per-fps
+		 * DBV compensation is applied/removed together with the DDIC mode switch
+		 */
+		{
+			unsigned int src_fps = drm_mode_vrefresh(&old_state->mode);
+			unsigned int dst_fps = drm_mode_vrefresh(&adjusted_mode);
+			unsigned int bl = (unsigned int)mtk_get_cur_backlight(&mtk_crtc->base);
+
+			if (bl && (src_fps == 120 || dst_fps == 120) &&
+			    src_fps >= 60 && src_fps <= 120 &&
+			    dst_fps >= 60 && dst_fps <= 120 &&
+			    dsi->ext && dsi->ext->funcs &&
+			    dsi->ext->funcs->set_backlight_cmdq)
+				dsi->ext->funcs->set_backlight_cmdq(dsi,
+					mipi_dsi_dcs_write_gce, handle, bl);
+		}
 		cmdq_pkt_wait_no_clear(handle, mtk_crtc->gce_obj.event[EVENT_DSI_SOF]);
 		mtk_dsi_porch_setting(comp, handle, DSI_VFP, vfp);
 #endif

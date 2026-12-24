@@ -83,3 +83,32 @@ WARNING from `gpiolib-devres.c` and later calls used an already released descrip
 GPIO is requested once in probe (`devm_gpiod_get`) and kept for the driver lifetime; the init/reset/
 power-down paths only call `gpiod_set_value()`. Both n6-41 and n6-42 are fixed. Rebuilt against the P2
 (tanzanite) ABI: n6-41 `fb8fc3b1…` (290 904 B), n6-42 `b3925845…` (274 832 B); imports 50/50, kCFI 0 diffs.
+
+## 120 Гц немного темнее 60 Гц — калибровка n6-42 (B133, WIP, НЕ прошито)
+
+Замер вебкой (белый экран, фиксированная экспозиция, яркость 50 %/DBV 2047, по 3 пары 60↔120):
+на 120 Гц камера даёт 175,9–176,1 против 176,8–177,3 на 60 — **120 темнее на ~0,5–0,75 % luma**
+(≈0,6 %, на глаз «чуть»). Разница была и на стоке/других сборках (пользователь), т.е. свойство
+DDIC панели, не ошибка драйвера; `0x51` при этом шлётся одинаковый (2047).
+
+Правка (собрана в стенде, **в `vendor_ramdisk/` и `stripped/` не выкладывалась, тестовый
+`vendor_boot` не делался и не прошивался**):
+- `panel-n6-42-0d-0a-dsc-vdo.c`, `lcm_setbacklight_cmdq()`: при `ctx->dynamic_fps == 120` (для `0x51`
+  не при 0) уровень DBV масштабируется `(level * 1007 + 500) / 1000`, клампится в 0xFFF.
+  `last_bl_level`/`last_non_zero_bl_level` хранят исходный уровень HAL (не масштабированный);
+- `mediatek_drm_v1` (`mtk_dsi.c`, см. `modules/display_stack/patches/mtk_dsi.c.patch`): в VFP-ветке
+  `mtk_dsi_vdo_timing_change` при переключении, затрагивающем 120 (60/90/120 ↔ 120), после
+  `mtk_dsi_send_switch_cmd_vdo()` повторно шлётся текущая яркость через
+  `ext->funcs->set_backlight_cmdq` (уровень из `mtk_get_cur_backlight()`), чтобы компенсация
+  включалась/снималась вместе со сменой `0x6c`. AOD (30 fps) и 60↔90 не трогаются. Только n6-42
+  масштабирует; у остальных панелей повторный `0x51` с тем же уровнем.
+
+Собрано в юните `emerald-kernel-mod` (только изменённые `mtk_dsi.o` + `panel-n6-42.o`, ~4 с):
+`mods/mediatek_drm_v1/.../v1/mediatek_drm_v1.ko` и `panels/M/.../panel-n6-42-0d-0a-dsc-vdo.ko`
+в стенде `/mnt/ssd/kernel-src/display-stack` (без strip). Старые stripped-модули B132
+(`mediatek_drm_v1.ko` `ba45cb9c…`, `panel-n6-42` `b3925845…`) в `stripped/` не тронуты; копия —
+`/tmp/opencode/stripped-b132/`. На телефоне по-прежнему B132 (`vendor_boot_a` `66105e90…`).
+
+Дальше (когда решим): собрать stripped, сделать `tools/make_vb.py` тестовый `vendor_boot`, ревьювер
+`install`, прошить, проверить замером вебкой/на глаз; коэффициент `1.007` подобран по замеру и может
+потребовать подстройки (на другом экземпляре n6-42 разница может отличаться; n6-41 не компенсируется).

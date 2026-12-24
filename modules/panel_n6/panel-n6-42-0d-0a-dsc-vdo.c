@@ -667,10 +667,19 @@ static int lcm_setbacklight_cmdq(void *dsi, dcs_write_gce cb,
 {
 	char bl_tb0[] = {0x51, 0x00, 0x00};
 	struct lcm *ctx = panel_to_lcm(this_panel);
+	unsigned int bl_level = level;
 	pr_info(" %s start \n", __func__);
-	if (level) {
-		bl_tb0[1] = (level >> 8) & 0xFF;
-		bl_tb0[2] = level & 0xFF;
+	/* emerald: DDIC at 120 Hz (0x6c=02) is ~0.6% dimmer (camera luma) than at 60 Hz;
+	 * compensate by scaling DBV 0x51 +0.7% while the panel runs 120 Hz.
+	 */
+	if (bl_level && ctx->dynamic_fps == 120) {
+		bl_level = (bl_level * 1007 + 500) / 1000;
+		if (bl_level > 0xFFF)
+			bl_level = 0xFFF;
+	}
+	if (bl_level) {
+		bl_tb0[1] = (bl_level >> 8) & 0xFF;
+		bl_tb0[2] = bl_level & 0xFF;
 	}
 
 	if (!cb)
