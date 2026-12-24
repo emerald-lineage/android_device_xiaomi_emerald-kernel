@@ -14430,7 +14430,9 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		/* emerald: DDIC switch cmd from dfps_cmd_table must be sent on VFP change too (stock 305 does);
 		 * use VM command path (_gce), _dyn does not transmit while VDO runs
 		 */
+		cmdq_pkt_clear_event(handle, mtk_crtc->gce_obj.event[EVENT_DSI_SOF]);
 		mtk_dsi_send_switch_cmd_vdo(dsi, handle, mtk_crtc, src_mode);
+		cmdq_pkt_wait_no_clear(handle, mtk_crtc->gce_obj.event[EVENT_DSI_SOF]);
 		mtk_dsi_porch_setting(comp, handle, DSI_VFP, vfp);
 #endif
 /* O7 code for HQ-423743 by p-zhangyundan at 2024/10/23 end */

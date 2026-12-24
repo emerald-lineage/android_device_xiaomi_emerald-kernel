@@ -17,12 +17,17 @@ tanzanite-w-oss (`MTK_kernel_device_modules aca9354`, `Xiaomi_Kernel_OpenSource 
   (в tanzanite экспорт убран, а панели n6 его вызывают; в стоке 305 экспорт был).
 - `patches/mtk_dsi.c.patch` — в VFP-ветке `mtk_dsi_timing_change` (переключение 60↔90↔120) возвращена
   команда DDIC из `dyn_fps.dfps_cmd_table` (у n6-42 `0x6c`, у n6-41 `0x2f`; режим 60/90/120) через VM-команду
-  (`mipi_dsi_dcs_write_gce`, функция `mtk_dsi_send_switch_cmd_vdo`): в tanzanite вызов только под
-  `CONFIG_BUILD_TARGET_TANZANITE`, а `_dyn` в работающем VDO команду не передаёт. Причина бага B132:
-  панель на 120 Гц работала с чужим режимом DDIC (темнее, бандинг, сильнее у минимума яркости). Первый
-  вариант (`c3bc2339…`, `b4975c96…`) использовал `_dyn` и не помог. Проверено 24.12 на телефоне (2.27):
-  образ `vendor_boot-display.img` `503fa30c89811e73b927bfbb685da75458050fdb95eb8c3b779094c819448508`
-  прошит в `vendor_boot_a`, 120 Гц на низкой яркости — норма, dmesg/logcat без ошибок.
+  (`mipi_dsi_dcs_write_gce`, функция `mtk_dsi_send_switch_cmd_vdo`), затем `cmdq_pkt_clear_event` +
+  `cmdq_pkt_wait_no_clear(EVENT_DSI_SOF)` до `mtk_dsi_porch_setting(VFP)` (синхронизация со SOF, как в
+  tanzanite-ветке; без неё при переключении мелькали светлые полосы): в tanzanite вызов только под
+  `CONFIG_BUILD_TARGET_TANZANITE`, а `_dyn` в работающем VDO команду не передаёт. Данные команд
+  (`dfps_cmd_table`) — из панели n6, портированной с 5.10; порядок и вызов — из ядра 6.12 (tanzanite).
+  Причина бага B132: панель на 120 Гц работала с чужим режимом DDIC (темнее, бандинг, сильнее у
+  минимума яркости). Первый вариант (`c3bc2339…`, `b4975c96…`) использовал `_dyn` и не помог. Образ
+  `503fa30c…` (без wait SOF) прошит 24.12: 120 Гц на низкой яркости — норма, но при переключении 60↔120
+  на мгновение появлялись светлые горизонтальные полосы. Образ с clear+wait SOF —
+  `vendor_boot-display.img` `66105e90a8870f80bfe8dc9b76566602b7677c2e6f07cd6c4fd4bcf6275b1da3`
+  (проверка 24.12).
 - `common.mk`, `mgk_defs.mk`, `gen_defs.py`, `symvers.py`, `build.sh`, `build_all.sh`,
   `build_panels.sh` — стенд сборки (`/mnt/ssd/kernel-src/display-stack`): shadow-ферма симлинков
   поверх клона tanzanite, отдельный `display.symvers`, сборка в юните `emerald-kernel-mod`
@@ -63,7 +68,7 @@ tanzanite-w-oss (`MTK_kernel_device_modules aca9354`, `Xiaomi_Kernel_OpenSource 
 | drm_display_helper.ko | 280368 | `afd345773935ff3635d7961535cacffa346fd228abbf9688c581e25831426b67` |
 | leds-mtk-disp.ko | 20928 | `13bed868153305dd1887a845f97a3ad16d929214132264b056e1c348c4dcad40` |
 | leds-mtk-pwm.ko | 18272 | `fc5b0a82ad8c6178b68819e48443c5b54eecba686964f768e7ad56e92f6fcd4f` |
-| mediatek_drm_v1.ko | 7137376 | `7b9f3484ae1feadadf388632a6c8be1f003d71287eafdfabc51c297260a3ce7d` |
+| mediatek_drm_v1.ko | 7137424 | `ba45cb9c6323c1f11f783755e39b02b1869fae4a87f284d5e18e6b32329d4c14` |
 | mtk_disp_notify.ko | 17784 | `1f50926e17c27ac195276911655b223dd9477d9b810a8096e69d3c7076a29e56` |
 | mtk_disp_sec.ko | 42144 | `f76ec061cf0cf12cb4247d930297858c5617aae5edbe50d1b061595dbb06a4dc` |
 | mtk_panel_ext.ko | 18912 | `f4110d1a129c862aee9b66947c0365f6dd2a6b55f85909bd205ecfa76d26f7ab` |
