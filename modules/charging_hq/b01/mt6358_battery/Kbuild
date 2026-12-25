@@ -1,0 +1,11 @@
+obj-m := mt6358_battery.o
+mt6358_battery-y := mtk_battery.o mtk_battery_algo.o mtk_battery_coulomb_service.o mtk_battery_daemon.o mtk_battery_interface.o mt6358-gauge.o
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(DMP)/drivers/power/supply -I$(DMP)/include \
+  -I$(DMP)/drivers/misc/mediatek/include -I$(DMP)/drivers/misc/mediatek/power_throttling \
+  -I$(DMP)/drivers/misc/mediatek/typec/tcpc/inc -I$(DMP)/drivers/misc/hq_typec/tcpc/inc \
+  -I$(DMP)/drivers/misc/hq_typec/tcpc -I$(DMP)/drivers/misc/typec/tcpc/inc \
+  -I$(DMP)/drivers/misc/mediatek/usb/usb20 -I$(DMP)/drivers/power/supply/ufcs \
+  -I$(DMP)/drivers/power/supply/hq_chg/common/include \
+  -I$(src)/../hq_chg/charger_class -I$(src)/../hq_chg/common \
+  -DCONFIG_TCPC_CLASS=1 -DCONFIG_USB_POWER_DELIVERY=1 -DCONFIG_PMIC_LBAT_SERVICE=1 -Wno-format -Wno-error

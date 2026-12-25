@@ -8,7 +8,7 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `kernel-uapi-headers.tar.gz` | ci.android.com build 13847919 `kernel_aarch64/kernel-uapi-headers.tar.gz` |
 | `dtb/mt6789.dtb` | stock `vendor_boot.img` dtb |
 | `dtbo.img` | stock `dtbo.img` |
-| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130) |
+| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130); и все 27 charging-модулей волны C (`modules/charging_hq/`: 8 `hq_*`/`xm_adapter_class`, `main_chg`, 18 B01/B02 — прошиты/проверены 25.12) |
 | `vendor_ramdisk/{xiaomi,switch_class,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
 | `vendor_ramdisk/ft3683g.ko` | FT3683G из emerald510 (B133), та же сборка, что в `vendor_dlkm/` (recovery-копия) |
 
@@ -33,7 +33,7 @@ multitouch — tested).
 | `gpu_stack/` | 18 GPU/met-модулей из tanzanite (G1, B112) |
 | `sched_stack/` | 4 модуля планировщика без metis/mi_schedule (B128) |
 | `g2_stack/` | powerhal_cpu_ctrl, mtk_perf_ioctl, mtk_peak_power_budget + ранний G2-стек (B117–B128) |
-| `charging_hq/` | 8 модулей hq_chg (собраны, не тестировались) + исходник main_chg (не слинкован) |
+| `charging_hq/` | волна C: все 27 charging-модулей из исходников (8 class/common, `main_chg`, 12 B01, 6 B02; `build.sh` + `tools/make_vb.py`), прошиты/проверены 25.12; сток — `vendor_ramdisk/*.ko` |
 | `touch/` | FT3683G из emerald510 (B133, прошит/проверен: FOD, дабл-тап, мультитач); GT9916 из tanzanite — WIP, не тестировался |
 | `mali_stack/` | скрипты сборки/сверки Mali трио r54p0/r54p1 (B108) |
 | `tools/` | ko_exports.py, cmp_mod.py, cmp_cfi.py, make_symvers.py и др. |

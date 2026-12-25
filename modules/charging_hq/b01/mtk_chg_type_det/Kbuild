@@ -1,0 +1,7 @@
+obj-m := mtk_chg_type_det.o
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(DMP)/drivers/power/supply -I$(DMP)/include \
+  -I$(DMP)/drivers/misc/mediatek/include -I$(DMP)/drivers/misc/mediatek/power_throttling \
+  -I$(DMP)/drivers/misc/hq_typec/tcpc/inc -I$(DMP)/drivers/misc/hq_typec/tcpc \
+  -I$(DMP)/drivers/misc/mediatek/usb/usb20 -I$(DMP)/drivers/power/supply/ufcs \
+  -DCONFIG_TCPC_CLASS=1 -DCONFIG_USB_POWER_DELIVERY=1 -Wno-format -Wno-error

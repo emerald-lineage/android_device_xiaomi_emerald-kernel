@@ -1,0 +1,3 @@
+obj-m := soft_bc12.o
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(src)/.. -I$(src)/../.. -I$(src)/../../.. -I$(DMP)/include -I$(DMP)/drivers/power/supply -DCONFIG_MIEV=1 -Wno-format

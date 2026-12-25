@@ -1,0 +1,2 @@
+obj-m := hq_voter.o hq_notify.o
+ccflags-y += -I$(src)/.. -I$(src)

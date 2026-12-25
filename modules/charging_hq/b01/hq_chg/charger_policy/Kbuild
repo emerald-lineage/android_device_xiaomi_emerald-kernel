@@ -1,0 +1,10 @@
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(src)/.. -I$(src)/../charger_class -I$(src)/../common -I$(src)/../fuelgauge \
+  -I$(DMP)/include -I$(DMP)/include/miev -I$(DMP)/drivers/power/supply \
+  -I$(DMP)/drivers/misc/hq_typec/tcpc -I$(DMP)/drivers/misc/hq_typec/tcpc/inc \
+  -I$(DMP)/drivers/misc/mediatek/typec/tcpc/inc -I$(DMP)/drivers/misc/mediatek/include \
+  -I$(DMP)/drivers/misc/mediatek/power_throttling -I$(DMP)/drivers/misc/hqsysfs \
+  -I$(DMP)/drivers/gpu/drm/mediatek/mediatek_v2 \
+  -DCONFIG_XIAOMI_SMART_CHG=1 -DCONFIG_XM_FG_I2C_ERR=1 -DCONFIG_PD_BATTERY_SECRET=1 \
+  -Wno-format -Wno-implicit-int -DCONFIG_TCPC_CLASS=1 -DCONFIG_XM_CHG_ANIMATION=1 -DCONFIG_USB_MTK_HDRC=1 -DCONFIG_MIEV=1 -DCONFIG_USB_POWER_DELIVERY=1
+obj-m += hq_cp_policy.o hq_pd_adapter.o hq_qc_policy.o xm_pd_adapter.o xm_chg_dfs.o

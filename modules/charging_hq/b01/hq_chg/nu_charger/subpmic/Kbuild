@@ -1,0 +1,8 @@
+obj-m := subpmic_base.o
+subpmic_nu-objs := subpmic_nu6601.o nu6601_qc35.o
+obj-m += subpmic_nu.o
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(src)/.. -I$(src)/../../common -I$(src)/../.. -I$(src)/inc -I$(DMP)/include -I$(DMP)/drivers/power/supply \
+  -I$(DMP)/drivers/misc/hq_typec/tcpc/inc -I$(DMP)/drivers/misc/hq_typec/tcpc \
+  -I$(DMP)/drivers/misc/mediatek/typec/tcpc/inc -I$(DMP)/drivers/misc/mediatek/include \
+  -DCONFIG_ENABLE_BOOT_DEBUG -DCONFIG_MIEV=1 -DCONFIG_TCPC_CLASS=1 -DCONFIG_USB_POWER_DELIVERY=1 -DCONFIG_USB_MTK_HDRC=1 -Wno-format -Wno-error=unused-variable -Wno-error=unused-function

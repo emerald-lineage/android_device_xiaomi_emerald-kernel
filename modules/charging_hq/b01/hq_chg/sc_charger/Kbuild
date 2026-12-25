@@ -1,0 +1,6 @@
+obj-m := sc8541_charger.o
+DMP ?= /mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
+ccflags-y += -I$(src) -I$(src)/..  -I$(src)/../common -I$(DMP)/include -I$(DMP)/drivers/power/supply \
+  -I$(DMP)/drivers/misc/hq_typec/tcpc/inc -I$(DMP)/drivers/misc/hq_typec/tcpc \
+  -I$(DMP)/drivers/misc/mediatek/typec/tcpc/inc -I$(DMP)/drivers/misc/mediatek/include \
+  -DCONFIG_ENABLE_SYSFS_DEBUG -DCONFIG_MIEV=1 -DCONFIG_HUAQIN_CP_POLICY_MODULE=1 -Wno-format
