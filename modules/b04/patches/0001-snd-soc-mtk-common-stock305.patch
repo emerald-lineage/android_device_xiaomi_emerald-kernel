@@ -1,0 +1,23 @@
+--- a/sound/soc/mediatek/common/mtk-afe-fe-dai.c
++++ b/sound/soc/mediatek/common/mtk-afe-fe-dai.c
+@@ -75,18 +75,8 @@
+ 
+ static bool is_semaphore_control_need(bool is_scp_sema_support)
+ {
+-	bool is_adsp_active = false;
+-
+-#if defined(CONFIG_MTK_AUDIODSP_SUPPORT)
+-	is_adsp_active = is_adsp_feature_in_active();
+-#endif
+-
+-	/* If is_scp_sema_support is true,
+-	 * scp semaphore is to ensure AP/SCP/ADSP synchronization.
+-	 * Otherwise, using adsp semaphore for synchronization
+-	 * if adsp feature is active.
+-	 */
+-	return is_scp_sema_support | is_adsp_active;
++	/* stock 305 controls the semaphore only when SCP semaphore support is on */
++	return is_scp_sema_support;
+ }
+ 
+ int mtk_regmap_update_bits(struct regmap *map, int reg,
