@@ -8,22 +8,24 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `kernel-uapi-headers.tar.gz` | ci.android.com build 13847919 `kernel_aarch64/kernel-uapi-headers.tar.gz` |
 | `dtb/mt6789.dtb` | stock `vendor_boot.img` dtb |
 | `dtbo.img` | stock `dtbo.img` |
-| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130); все 27 charging-модулей волны C (`modules/charging_hq/`: 8 `hq_*`/`xm_adapter_class`, `main_chg`, 18 B01/B02 — прошиты/проверены 25.12); и `clk-mt6789-audiosys` из `modules/b02_rest/` (B02) |
+| `vendor_ramdisk/` | stock `vendor_boot.img` vendor_ramdisk00 `lib/modules` (*.ko, modules.load, modules.load.recovery). Из исходников собраны (`modules/display_stack/`, `modules/panel_n6/`): `mediatek_drm_v1`, `mtk_panel_ext`, `mtk_disp_notify`, `leds-mtk-disp`, `leds-mtk-pwm`, `pwm-mtk-disp`, `clk-mt6789-disp_dsc`, `dbgtop-drm`, `drm_display_helper` и 8 панелей (`panel-n6-41/42`, `panel-alpha-jdi-nt36672e-cphy-vdo`/`vdo-120hz-hfp`, `panel-nt37801-cmd-fhd-10bit`, `panel-samsung-s68fc01-vdo-aod`, `panel-tianma-r66451-cmd-120hz`, `panel-truly-td4330-cmd`) — P2, ABI tanzanite (B130); все 27 charging-модулей волны C (`modules/charging_hq/`: 8 `hq_*`/`xm_adapter_class`, `main_chg`, 18 B01/B02 — прошиты/проверены 25.12); `clk-mt6789-audiosys` из `modules/b02_rest/` (B02); `mtk-afe-external` из `modules/audio_b03/` (B03) |
 | `vendor_ramdisk/{switch_class,gt9916}.ko` | stock `vendor_dlkm.img` `lib/modules`, unmodified; appended to modules.load.recovery only (touchscreen in recovery: Focaltech ft3683g, Goodix gt9916 and their two vendor_dlkm dependencies) |
 | `vendor_ramdisk/{clk-mt6789-audiosys,xiaomi}.ko` | из tanzanite 6.12, `modules/b02_rest/` (B02); `xiaomi.ko` — recovery-копия `vendor_dlkm/xiaomi.ko` (ABI 305, `Touch_Mode_NUM=42`) |
 | `vendor_ramdisk/ft3683g.ko` | FT3683G из emerald510 (B133), та же сборка, что в `vendor_dlkm/` (recovery-копия) |
 
 vendor_dlkm, system_dlkm and odm_dlkm images are not here: the device tree ships the stock partition images
-(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with ten modules replaced, see below), so their modules come with them.
+(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with 21 modules replaced, see below), so their modules come with them.
 Note that zram/zsmalloc exist in both vendor_ramdisk and system_dlkm with different contents (as on stock).
 
-`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec,thermal_interface,ft3683g,audio_ipi,mt6358-accdet,ts_scp_common,tui-common,xiaomi}.ko`
+`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec,thermal_interface,ft3683g,audio_ipi,mt6358-accdet,ts_scp_common,tui-common,xiaomi,mt6789-mt6366,mtk-btcvsd,mtk-scp-audiocommon,mtk-scp-ultra,mtk-scp-vow,mtk-sp-spk-amp,richtek_spm_cls,snd-soc-audiodsp-common,snd-soc-aw87xxx,snd-soc-mt6366,snd-soc-mt6789-afe}.ko`
 are modules as built (clang r547379, then `llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald
 patch-images.py puts them into vendor_dlkm.img in place of the stock ones. Sources:
 `modules/soc_temp_lvts/` (LVTS: resume fix), `modules/display_stack/` (display stack P2: backlight_cooling,
 mtk_disp_sec, B130), `modules/thermal_interface/` (B131), `modules/touch/FT3683G/` (B133: FOD, double tap,
 multitouch — tested), `modules/b02_rest/` (B02: `audio_ipi`, `mt6358-accdet`, `ts_scp_common`, `tui-common`,
-`xiaomi`).
+`xiaomi`), `modules/audio_b03/` (B03 audio wave: `mt6789-mt6366`, `mtk-btcvsd`, `mtk-scp-audiocommon`,
+`mtk-scp-ultra`, `mtk-scp-vow`, `mtk-sp-spk-amp`, `richtek_spm_cls`, `snd-soc-audiodsp-common`,
+`snd-soc-aw87xxx`, `snd-soc-mt6366`, `snd-soc-mt6789-afe` in vendor_dlkm; `mtk-afe-external` in vendor_ramdisk).
 
 ## modules/
 
@@ -37,6 +39,7 @@ multitouch — tested), `modules/b02_rest/` (B02: `audio_ipi`, `mt6358-accdet`, 
 | `g2_stack/` | powerhal_cpu_ctrl, mtk_perf_ioctl, mtk_peak_power_budget + ранний G2-стек (B117–B128) |
 | `charging_hq/` | волна C: все 27 charging-модулей из исходников (8 class/common, `main_chg`, 12 B01, 6 B02; `build.sh` + `tools/make_vb.py`), прошиты/проверены 25.12; сток — `vendor_ramdisk/*.ko` |
 | `b02_rest/` | B02 (остаток): `audio_ipi`, `clk-mt6789-audiosys`, `mt6358-accdet`, `ts_scp_common`, `tui-common`, `xiaomi` из tanzanite (`build.sh` + README); `xiaomi` — с локальным `xiaomi_touch.h` под ABI 305 (как в `touch/FT3683G/`) |
+| `audio_b03/` | волна B03 (audio): 12 модулей из исходников — `mt6789-mt6366`, `mtk-afe-external`, `mtk-btcvsd`, `mtk-scp-audiocommon`, `mtk-scp-ultra`, `mtk-scp-vow`, `mtk-sp-spk-amp`, `richtek_spm_cls`, `snd-soc-audiodsp-common`, `snd-soc-aw87xxx`, `snd-soc-mt6366`, `snd-soc-mt6789-afe`; `src/` + патчи под сток 305, `build.sh`, сверка OK (12/12) |
 | `touch/` | FT3683G из emerald510 (B133, прошит/проверен: FOD, дабл-тап, мультитач); GT9916 из tanzanite — WIP, не тестировался |
 | `mali_stack/` | скрипты сборки/сверки Mali трио r54p0/r54p1 (B108) |
 | `tools/` | ko_exports.py, cmp_mod.py, cmp_cfi.py, make_symvers.py и др. |

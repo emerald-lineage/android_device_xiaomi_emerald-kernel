@@ -1,0 +1,66 @@
+--- a/src/MTK_kernel_device_modules/sound/soc/codecs/mt6358.c
++++ b/src/MTK_kernel_device_modules/sound/soc/codecs/mt6358.c
+@@ -25,11 +25,6 @@
+ #include "mt6358-accdet.h"
+ #endif
+ 
+-// O6 code for HQFEAT-103936 by wangjiaxiang5 at 2025/06/27 start
+-#include <sound/jack.h>
+-struct snd_soc_jack g_usb_3_5_jack;
+-// O6 code for HQFEAT-103936 by wangjiaxiang5 at 2025/06/27 end
+-
+ #define MAX_DEBUG_WRITE_INPUT 256
+ #define CODEC_SYS_DEBUG_SIZE (1024 * 32)
+ 
+@@ -38,6 +33,8 @@
+ extern int aw87xxx_add_codec_controls(void *codec);
+ /* Audio awinic pa bringup by wangziru 20250530 end */
+ #endif
++/* B03: stock 305 mt6358 probes fsm controls (matches stock snd-soc-fs1815 export) */
++extern void fsm_add_codec_controls(void *codec);
+ 
+ static ssize_t mt6358_codec_sysfs_read(struct file *filep, struct kobject *kobj,
+ 				       struct bin_attribute *attr,
+@@ -59,19 +56,6 @@
+ }
+ EXPORT_SYMBOL_GPL(mt6358_set_codec_ops);
+ 
+-void report_analog_usb_plug_in(void) {
+-	snd_soc_jack_report(&g_usb_3_5_jack, (SND_JACK_HEADSET | SND_JACK_VIDEOOUT),
+-			(SND_JACK_HEADSET | SND_JACK_VIDEOOUT));
+-	pr_info("%s: report analog usb plug in successful \n", __func__);
+-}
+-EXPORT_SYMBOL_GPL(report_analog_usb_plug_in);
+-void report_analog_usb_plug_out(void){
+-	snd_soc_jack_report(&g_usb_3_5_jack, 0, (SND_JACK_HEADSET | SND_JACK_VIDEOOUT));
+-	pr_info("%s: report analog usb plug out successful \n", __func__);
+-}
+-EXPORT_SYMBOL_GPL(report_analog_usb_plug_out);
+-
+-
+ static struct bin_attribute codec_dev_attr_reg = {
+ 	.attr = {
+ 		.name = "mtk_audio_codec",
+@@ -6768,6 +6752,7 @@
+     }
+     /* Audio awinic pa bringup by wangziru 20250530 end */
+ #endif
++	fsm_add_codec_controls(cmpnt);
+ 
+ #if !defined(SKIP_SB) && !defined(CONFIG_FPGA_EARLY_PORTING)
+ 	priv->hp_current_calibrate_val = get_hp_current_calibrate_val(priv);
+@@ -6775,14 +6760,6 @@
+ 	priv->hp_current_calibrate_val = 0;
+ #endif
+ 
+-	// O6 code for HQFEAT-103936 by wangjiaxiang5 at 2025/06/27 start
+-	pr_info("%s: snd_soc_card_jack_new\n", __func__);
+-	ret = snd_soc_card_jack_new(cmpnt->card, "USB_3_5 Jack", (SND_JACK_VIDEOOUT | SND_JACK_HEADSET),
+-                                   &g_usb_3_5_jack);
+-	if (ret) {
+-		pr_err("%s: Failed to create new jack USB_3_5 Jack\n", __func__);
+-	}
+-	// O6 code for HQFEAT-103936 by wangjiaxiang5 at 2025/06/27 end
+ 	return 0;
+ }
+ 

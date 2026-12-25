@@ -1,0 +1,151 @@
+--- a/src/emerald510/kernel/sound/soc/codecs/awinic/aw87xxx.c
++++ b/src/emerald510/kernel/sound/soc/codecs/awinic/aw87xxx.c
+@@ -26,6 +26,7 @@
+ #include <linux/firmware.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/vmalloc.h>
+ #include <linux/fs.h>
+ #include <linux/proc_fs.h>
+ #include <linux/uaccess.h>
+@@ -64,8 +65,6 @@
+ static LIST_HEAD(g_aw87xxx_list);
+ static DEFINE_MUTEX(g_aw87xxx_mutex_lock);
+ unsigned int g_aw87xxx_dev_cnt;
+-extern int shipmode_shutdown_notifier_register_client(struct notifier_block *nb);
+-extern int shipmode_shutdown_notifier_unregister_client(struct notifier_block *nb);
+ 
+ #ifdef AW_KERNEL_VER_OVER_4_19_1
+ static struct aw_componet_codec_ops aw_componet_codec_ops = {
+@@ -397,12 +396,12 @@
+ 	profile_name = aw_acf_get_prof_name_form_index(aw87xxx->dev,
+ 		&aw87xxx->acf_info, count);
+ 	if (profile_name == NULL) {
+-		strlcpy(uinfo->value.enumerated.name, "NULL",
++		strscpy(uinfo->value.enumerated.name, "NULL",
+ 			strlen("NULL") + 1);
+ 		return 0;
+ 	}
+ 
+-	strlcpy(name, profile_name, sizeof(uinfo->value.enumerated.name));
++	strscpy(name, profile_name, sizeof(uinfo->value.enumerated.name));
+ 
+ 	return 0;
+ }
+@@ -717,7 +716,7 @@
+ 
+ 	if (prof_info->status == AW_ACF_WAIT) {
+ 		request_firmware_nowait(THIS_MODULE,
+-				FW_ACTION_HOTPLUG,
++				true,
+ 				aw87xxx->fw_name,
+ 				aw87xxx->dev,
+ 				GFP_KERNEL, aw87xxx,
+@@ -1207,8 +1206,7 @@
+ 		aw87xxx->aw_dev.hwen_status = AW_DEV_HWEN_OFF;
+ 		AW_DEV_LOGI(aw87xxx->dev, "reset gpio[%d] parse succeed", ret);
+ 		if (gpio_is_valid(aw87xxx->aw_dev.rst_gpio)) {
+-			ret = devm_gpio_request_one(aw87xxx->dev,
+-					aw87xxx->aw_dev.rst_gpio,
++			ret = gpio_request_one(aw87xxx->aw_dev.rst_gpio,
+ 					GPIOF_OUT_INIT_LOW, "aw87xxx_reset");
+ 			if (ret < 0) {
+ 				AW_DEV_LOGE(aw87xxx->dev, "reset request failed");
+@@ -1250,36 +1248,7 @@
+ 	return aw87xxx;
+ }
+ 
+-static void aw87xxx_i2c_shutdown_extern(void)
+-{
+-	struct list_head *pos = NULL;
+-	struct aw87xxx *aw87xxx = NULL;
+-
+-	AW_LOGI("enter");
+-
+-	list_for_each (pos, &g_aw87xxx_list) {
+-		aw87xxx = list_entry(pos, struct aw87xxx, list);
+-		if (aw87xxx == NULL) {
+-			AW_LOGE("struct aw87xxx not ready");
+-			return;
+-		}
+-
+-		/*soft and hw power off*/
+-		aw87xxx_update_profile(aw87xxx, aw87xxx->prof_off_name);
+-		AW_LOGI("aw87xxx[dev_index %d] shutdown", aw87xxx->dev_index);
+-	}
+-}
+-
+-static int shipmode_notifier_callback(struct notifier_block *self,
+- 						unsigned long event, void *data)
+-{
+-	aw87xxx_i2c_shutdown_extern();
+-
+-	return 0;
+-}
+-
+-static int aw87xxx_i2c_probe(struct i2c_client *client,
+-				const struct i2c_device_id *id)
++static int aw87xxx_i2c_probe(struct i2c_client *client)
+ {
+ 	struct device_node *dev_node = client->dev.of_node;
+ 	struct aw87xxx *aw87xxx = NULL;
+@@ -1333,17 +1302,12 @@
+ 	g_aw87xxx_dev_cnt++;
+ 	list_add(&aw87xxx->list, &g_aw87xxx_list);
+ 	mutex_unlock(&g_aw87xxx_mutex_lock);
+-	aw87xxx->audio_nb.notifier_call = shipmode_notifier_callback;
+-	shipmode_shutdown_notifier_register_client(&aw87xxx->audio_nb);
+-
+ 	AW_DEV_LOGI(aw87xxx->dev, "succeed");
+ 
+ 	return 0;
+ 
+ exit_device_init_failed:
+ 	AW_DEV_LOGE(aw87xxx->dev, "pa init failed");
+-	if (gpio_is_valid(aw87xxx->aw_dev.rst_gpio))
+-		devm_gpio_free(&client->dev, aw87xxx->aw_dev.rst_gpio);
+ 	devm_kfree(&client->dev, aw87xxx);
+ 	aw87xxx = NULL;
+ exit_malloc_init_failed:
+@@ -1351,18 +1315,15 @@
+ 	return ret;
+ }
+ 
+-static int aw87xxx_i2c_remove(struct i2c_client *client)
++static void aw87xxx_i2c_remove(struct i2c_client *client)
+ {
+ 	struct aw87xxx *aw87xxx = NULL;
+ 
+ 	aw87xxx = i2c_get_clientdata(client);
+ 	if(aw87xxx == NULL) {
+-		return -EINVAL;
++		return;
+ 		}
+ 
+-	if (gpio_is_valid(aw87xxx->aw_dev.rst_gpio))
+-		devm_gpio_free(&client->dev, aw87xxx->aw_dev.rst_gpio);
+-
+ 	aw_monitor_exit(&aw87xxx->monitor);
+ 
+ 	/*rm attr node*/
+@@ -1370,10 +1331,6 @@
+ 
+ 	aw87xxx_fw_cfg_free(aw87xxx);
+ 
+-	if (aw87xxx->audio_nb.notifier_call != NULL) {
+-		shipmode_shutdown_notifier_unregister_client(&aw87xxx->audio_nb);
+-	}
+-
+ 	mutex_lock(&g_aw87xxx_mutex_lock);
+ 	g_aw87xxx_dev_cnt--;
+ 	list_del(&aw87xxx->list);
+@@ -1381,9 +1338,6 @@
+ 
+ 	devm_kfree(&client->dev, aw87xxx);
+ 	aw87xxx = NULL;
+-
+-
+-	return 0;
+ }
+ 
+ static void aw87xxx_i2c_shutdown(struct i2c_client *client)
