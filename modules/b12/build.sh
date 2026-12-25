@@ -97,7 +97,8 @@ prepare() {
            s5khp3_ofilm_main_mipi_raw s5khp3_samsung_main_mipi_raw s5khpx_sunny_main_mipi_raw; do
     cp -r "$EIS/$m" "$d/common/v1_1/"
   done
-  cp "$EIS/imgsensor_sensor_list.c" "$EIS/imgsensor_sensor_list.h" "$d/common/v1_1/"
+  cp "$EIS/imgsensor_sensor_list.c" "$EIS/imgsensor_sensor_list.h" \
+     "$EIS/imgsensor_pwr_seq.c" "$d/common/v1_1/"
 
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"

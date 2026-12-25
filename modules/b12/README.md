@@ -17,7 +17,7 @@
 | `camera_rsc_isp6s` | vendor_dlkm | `.../cameraisp/rsc` (`engine_request.c`, `isp_6s/camera_rsc.c`) | 101192 / `2faebe6e5565f305c856c6fa96118ad3a7a77c79f3ca4e5a4cbf37fe69d884a3` | OK: 94/94, 44/45 (4, +1 локальная), 9/9, `mtk-cmdq-drv-ext,irq-dbg` |
 | `cmdq-sec-drv` | vendor_dlkm | `.../cmdq/mailbox` (`cmdq_sec_mtee.c`, `cmdq_sec_pkvm.c`, `cmdq-sec-mailbox.c`, `cmdq-sec-helper.c`) | 136208 / `f8a87d9b48c7c5d68fa8f8a03846dad94b4b8e240bbd76a396fc694c418bf09b` | OK: 111/111, 60/61 (0, +1 локальная), 23/23, `gz_tz_system,mtk-cmdq-drv-ext,mmprofile,aee_aed` |
 | `devmpu` | vendor_dlkm | `drivers/soc/mediatek/devmpu/devmpu.c` | 24192 / `194a08898e5143c0a2fa266da395919eac9239960142c1194febaff323850247` | OK: 14/14, 6/6 (0), 2/2, `aee_aed` |
-| `imgsensor_isp6s` | vendor_dlkm | tanzanite `imgsensor/src` 6.12 + 12 сенсоров и `imgsensor_sensor_list.c`/`kd_imgsensor.h` из emerald510 | 964136 / `b7108431f4535b73b42074ef00d324a73ae2d2d5fe8e6dc38b5d0682a5b8abcc` | OK: 121/121, 228/262 (5, +34 локальных), 2/2, `clk-common` |
+| `imgsensor_isp6s` | vendor_dlkm | tanzanite `imgsensor/src` 6.12 + 12 сенсоров, `imgsensor_sensor_list.c`/`kd_imgsensor.h`/`imgsensor_pwr_seq.c` из emerald510 | 968864 / `7de37832a52c87f79e7fca36969d7d3fd1f462d2170ec188d0ed9a65cab55fc5` | OK: 121/121, 228/262 (5, +34 локальных), 2/2, `clk-common` |
 | `cmdq_helper_inf` | vendor_ramdisk | `drivers/misc/mediatek/mdp/cmdq_helper_inf.c` | 19248 / `f15aec095ea187da63f379ae999e78f081ddc0e014e814be52d8f00bcae18734` | OK: 5/5, 8/8 (0), 13/13, `mtk-cmdq-drv-ext` |
 | `cmdq-platform-mt6789` | vendor_ramdisk | `.../cmdq/mailbox/cmdq-platform-mt6789.c` | 14008 / `624bd17c001f9f43b828e23ad14a2cfb4cfa8e5312a3023f6244cef13c8afba2` | OK: 2/2, 8/8 (0), 0/0, `mtk-cmdq-drv-ext` |
 | `device-apc-common` | vendor_ramdisk | `drivers/soc/mediatek/devapc/devapc-mtk-multi-ao.c` | 87936 / `ccfc76cb83e8d457a977dffe314d2eb61334cac1a147494b112eaba2e9928ad1` | OK: 39/39, 25/27 (2, +2 локальных), 8/8, `aee_aed` |
@@ -49,10 +49,13 @@
   `ov08d10_aac/ofilm`, `ov16a1q_aac/ofilm`, `ov64b40_sunny`, `s5khp3_ofilm/samsung`,
   `s5khpx_sunny` — ровно SensorInit-набор стока) вместе с их `imgsensor_sensor_list.c/.h` и
   `kd_imgsensor.h` (ID сенсоров платформы N6; `MAX_NUM_OF_SUPPORT_SENSOR` и enum feature ID —
-  из tanzanite `kd_imgsensor_define.h`). Флаги: `-DCONFIG_CUSTOM_SMARTLDO=1`
-  (`imgsensor_hw_smartldo_open`, `vcama1_gpio`/`vcamd1` в стоке) и
-  `-DCONFIG_BUILD_TARGET_TANZANITE=1` (конфиг пинов `imgsensor_custom_config` 0x548 байт и
-  `imgsensor_mt8781_config` 0x138 — как в стоке), `-UCONFIG_MTK_CCU -UCONFIG_MTK_CCU_RPROC`
+  из tanzanite `kd_imgsensor_define.h`). **`imgsensor_pwr_seq.c` — из emerald510 (не tanzanite):** в tanzanite
+  power-последовательности для сенсоров emerald под другими макросами, `sensor_power_sequence`
+  выходил 0x100 байт и сенсоры не поднимались (все `get_imgsensor_id` — i2c ACK error, камера 0
+  устройств). С `imgsensor_pwr_seq.c` emerald510 (12 Sequence) `sensor_power_sequence` = 0xd00 =
+  сток, `imgsensor_custom_config` 0x548 и `imgsensor_mt8781_config` 0x138 — как в стоке.
+  Флаги: `-DCONFIG_CUSTOM_SMARTLDO=1` (`imgsensor_hw_smartldo_open`, `vcama1_gpio`/`vcamd1` в
+  стоке) и `-DCONFIG_BUILD_TARGET_TANZANITE=1`, `-UCONFIG_MTK_CCU -UCONFIG_MTK_CCU_RPROC`
   (сток не импортирует `ccu_set_sensor_info`/`ccu_set_current_fps`), `-Wno-strict-prototypes
   -Wno-old-style-definition` (сенсоры 5.10). 34 локальные функции сенсоров в kCFI built-only,
   все 228 общих и 12 `SensorInit` совпадают (real-diff 0).
@@ -75,7 +78,7 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
   bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b12/build.sh
 ```
 
-`src/` — 499 файлов (`MTK_kernel_device_modules`, `Xiaomi_Kernel_OpenSource` и
+`src/` — 500 файлов (`MTK_kernel_device_modules`, `Xiaomi_Kernel_OpenSource` и
 `emerald510/kernel/.../imgsensor`), `mk/` — 12 Makefile, `common.mk`/`mgk_defs.mk` (копия
 B11 + include-пути B12), `build.sh`. Сборка в юните `emerald-kernel-mod` (~25 с, пик 331 МБ),
 выходы — `/mnt/ssd/kernel-src/b12-build/stripped/*.ko`.
