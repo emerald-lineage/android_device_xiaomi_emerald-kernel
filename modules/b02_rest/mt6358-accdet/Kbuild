@@ -1,0 +1,4 @@
+obj-m := mt6358-accdet.o
+ccflags-y += -I$(src) -I$(DMP)/include -I$(DMP)/drivers/misc/mediatek/include \
+  -I$(DMP)/drivers/misc/mediatek/include/mt-plat -I$(DMP)/sound/soc/mediatek/common \
+  -DCONFIG_SWITCH=1

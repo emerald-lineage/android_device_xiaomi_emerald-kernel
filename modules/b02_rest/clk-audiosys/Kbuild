@@ -1,0 +1,2 @@
+obj-m := clk-mt6789-audiosys.o
+ccflags-y += -I$(src) -I$(DMP)/include -I$(DMP)/drivers/clk/mediatek -DCONFIG_COMMON_CLK_MT6789_AUDIOSYS=1

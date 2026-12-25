@@ -1,0 +1,3 @@
+obj-m := xiaomi.o
+xiaomi-y := xiaomi_touch.o
+ccflags-y += -I$(src) -I$(DMP)/include -I$(DMP)/drivers/misc/xiaomi/miev -DCONFIG_MIEV=1

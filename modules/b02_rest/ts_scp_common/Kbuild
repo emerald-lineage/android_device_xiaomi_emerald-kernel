@@ -1,0 +1,6 @@
+obj-m := ts_scp_common.o
+ts_scp_common-y := touch_ipi_comm.o touch_comm.o tiny_crc8.o ts_scp_core.o
+ccflags-y += -I$(src) -I$(DMP)/include -I$(DMP)/drivers/misc/mediatek/include \
+  -I$(DMP)/drivers/misc/mediatek/scp/include -I$(DMP)/drivers/misc/mediatek/scp/rv \
+  -I$(DMP)/drivers/misc/mediatek/sensor/2.0/sensorhub \
+  -DCONFIG_MTK_TINYSYS_SCP_SUPPORT=1 -DCONFIG_MTK_SENSORHUB=1 -DCONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT=0

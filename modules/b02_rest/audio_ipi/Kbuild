@@ -1,0 +1,11 @@
+obj-m := audio_ipi.o
+audio_ipi-y := common/audio_ipi.o common/audio_task_manager.o common/audio_messenger_ipi.o \
+  common/audio_ipi_queue.o common/adsp_ipi_queue.o common/audio_ipi_dma.o common/audio_ringbuf.o \
+  common/audio_ipi_platform_common.o v4/audio_ipi_platform.o
+ccflags-y +=   -include $(DMP)/include/linux/soc/mediatek/mtk_sip_svc.h \
+-I$(src)/include -I$(DMP)/include -I$(DMP)/drivers/misc/mediatek/include \
+  -I$(DMP)/drivers/misc/mediatek/audio_ipi/include -I$(DMP)/drivers/misc/mediatek/adsp/include \
+  -I$(DMP)/drivers/misc/mediatek/scp/include -I$(DMP)/drivers/misc/mediatek/scp/rv \
+  -I$(DMP)/sound/soc/mediatek/audio_scp -I$(DMP)/sound/soc/mediatek/common \
+  -DCONFIG_MTK_AUDIODSP_SUPPORT=1 -DCONFIG_MTK_TINYSYS_SCP_SUPPORT=1 \
+  -DCONFIG_SND_SOC_MTK_AUTO_AUDIO_DSP=0 -DCONFIG_MTK_SCP_AUDIO=0 -Wno-format
