@@ -201,7 +201,7 @@ bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 47992832).
   `touch_boost`); 10 `.ko` в `/vendor_dlkm/lib/modules` совпали sha256 со сборкой
   (`scp 015dfcb7`, `sensorhub 5a364ed8`, `simtray 1c2801c6`, `sspm_v3 2d90c572`,
   `sub2af 32f3e168`, `subaf 4119e570`, `touch_boost 9c920d0e`, `trusted_mem 876c9727`,
-  `tms_device_modules d69ca5e1`, `trace_mmstat ba83e261`; суффикс сборки `c7175c20`). 2
+  `tms_device_modules d69ca5e1`, `trace_mmstat ba83e261`). 2
   ramdisk `.ko` (`rt4831a_drv` `bdf41746`, `tinysys-scmi` `c72280ad`) подтверждены в образе
   (cpio) и Live/initcall 0 (на телефоне путей `/lib/modules` и `/vendor_ramdisk` нет — как
   в B09).
