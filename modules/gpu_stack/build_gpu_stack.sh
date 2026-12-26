@@ -11,6 +11,11 @@ for m in "$@"; do
   echo "=== $m"
   make -C $OUT ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M=$M DEVICE_MODULES_PATH=$DMP \
     KBUILD_EXTRA_SYMBOLS=${EXTRA_SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers} clean >/dev/null
+  # prebuilt .o_shipped get no .cmd from kbuild; modpost needs empty .cmd (as in tanzanite)
+  if [ "$m" = fpsgo ]; then
+    : > "$M/.xgf_v8_ko_k612.o.cmd"
+    : > "$M/.power_rl_k612.o.cmd"
+  fi
   make -C $OUT ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M=$M DEVICE_MODULES_PATH=$DMP \
     KBUILD_EXTRA_SYMBOLS=${EXTRA_SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers} modules
 done

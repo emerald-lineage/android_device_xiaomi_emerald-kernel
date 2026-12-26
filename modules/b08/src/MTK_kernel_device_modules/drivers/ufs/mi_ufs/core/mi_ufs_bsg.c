@@ -13,6 +13,10 @@
 #include "../include/mi_ufshcd.h"
 #include "mi_ufshcd-priv.h"
 
+/* GKI 6.12.122 KMI: keep the 6-arg bsg_setup_queue() (in-tree uses __bsg_setup_queue,
+ * which is not exported to modules). */
+#undef bsg_setup_queue
+
 static int ufs_bsg_get_query_desc_size(struct ufs_hba *hba, int *desc_len,
 				       struct utp_upiu_query *qr)
 {
@@ -257,7 +261,7 @@ int ufs_bsg_probe(struct ufs_hba *hba)
 		goto out;
 
 	q = bsg_setup_queue(bsg_dev, dev_name(bsg_dev), NULL, ufs_bsg_request,
-			NULL, 0, sizeof(struct ufs_rpmb_reply));
+			NULL, 0);
 	if (IS_ERR(q)) {
 		ret = PTR_ERR(q);
 		device_del(bsg_dev);
