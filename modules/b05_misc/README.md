@@ -1,4 +1,4 @@
-# b05_misc — волна B05 (mtk-misc): все 12 модулей из исходников (26.12)
+# b05_misc — волна B05 (mtk-misc): все 12 модулей из исходников, прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12
 (`MTK_kernel_device_modules aca9354`) + 4 emerald-драйверов АФ из emerald510:
@@ -121,3 +121,30 @@ python3 ~/projects/emerald-build/tools/kernel-mod/verify_mod.py \
 12/12 OK (10/10 подпачек 1–2 + `mcupm`, `mdp_drv_mt6789` подпачки 3; разбор RISK `mdp_drv_mt6789`
 до правки — `/mnt/ssd/kernel-src/b05-misc-build/verify/mdp-risk-analysis.md`).
 `vermagic` у всех собранных — локальный `6.12.30-4k-g6e872b4863d6` (как у всех волн).
+
+## Проверка на телефоне (26.12, ~09:52, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12: `vendor_boot_a` = `797208c42224751d992a3ff97206dd0dd8c814a81fad091193f4b65999a60200`
+из bootloader; `vendor_dlkm_a` = `3de0c204e3fc39f48d08faecf4006b51dc3fec0cb5de46ae36a43683bf743216`
+(46 084 096 Б) из fastbootd с `resize-logical-partition vendor_dlkm_a 46084096` (раздел вырос
+44 523 520 → 46 084 096; образы и скрипты — `/mnt/ssd/kernel-src/b05-misc-image/`).
+Бэкап/откат B04 — `/mnt/hdd/emerald-backups/kit-20261226/` (`vendor_boot_a-b04-base.img`
+`c684a11e…`, `vendor_dlkm_a-b04-base.img` `29fb5608…`, `SHASUMS.txt`, `README.txt`; откат —
+`vendor_boot_a` из bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 44523520).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 `Live`**, **12/12 initcall
+  `returned 0`** (`hqsys_pcba`, `hqsysfs`, `irq_dbg`, `log_store`, `iorap2`, `lm3643`,
+  `load_track`, `main2af`, `main3af`, `mainaf`, `mcupm`, `mdp_drv_mt6789`).
+- sha256 8 `.ko` в `/vendor_dlkm/lib/modules` совпали со сборкой (`sha256sum -c` OK);
+  ramdisk-модули Live, sha `vendor_boot_a` на устройстве = sha образа.
+- Узлы: `/dev/{iorap_dev,mcupm,mtk_mdp,mdp_sync,MAINAF,MAIN2AF,MAIN3AF,flashlight}`,
+  `/sys/class/huaqin/interface/{hw_info,misc}` (hqsysfs/hqsys_pcba), `/sys/class/flashlight_core`,
+  классы `actuatordrv_main*_af`; `mdp` — probe `1f000000.mdp` defer → `mdpsys_config` 0
+  (`set dma mask bit:35`, ветка SMMU-off), `MDP driver probe end`; `mcupm` — `/dev/mcupm`
+  (misc 10:108), holder `fhctl` (строки «no node for reserved memory» — как в стоке B04).
+- dmesg: без kCFI/Oops/BUG/hung task (5 WARNING/5 Call trace — как на B04); FATAL 0, ANR 0;
+  AVC 105 (B04 98, те же классы); dropbox новых записей нет; thermal 0, батарея 100 %.
+  Регрессов нет. Логи — `~/projects/emerald-build/logs/phone/2026-12-26-0952-b05-misc-test/`
+  (`summary.txt` и полные `dmesg.txt`, `logcat.txt`, `module-sha-dlkm.txt`, `partitions.txt`).
+- `status.tsv`: все 12 модулей → `tested`; отчёт —
+  `~/projects/emerald-buildnotes/reports/task-B05-mtk-misc-wave.md`.
