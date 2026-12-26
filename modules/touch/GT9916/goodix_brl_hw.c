@@ -1859,9 +1859,11 @@ int brl_Edge_suppression(struct goodix_ts_core *cd)
 	return 0;
 }
 
-int brl_game(struct goodix_ts_core *cd, u8 data0, u8 data1)
+int brl_game(struct goodix_ts_core *cd, u8 data0, u8 data1, bool on)
 {
 	struct goodix_ts_cmd cmd = {0};
+	/* touch-stock-align: 4-arg prototype = stock kCFI hash 0x23f05413 (5.10); tanzanite logic uses gamemode_enabled */
+	(void)on;
 	int ret = 0;
 	int retry = 0;
 	/*O6 code for HQ-410242 by liuyupei at 2024/08/12 start */

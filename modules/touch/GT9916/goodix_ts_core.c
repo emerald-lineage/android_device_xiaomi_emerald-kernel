@@ -2013,6 +2013,8 @@ static void goodix_ts_release_connects(struct goodix_ts_core *core_data)
 	input_report_key(input_dev, BTN_TOUCH, 0);
 	input_report_key(input_dev, BTN_TOOL_FINGER, 0);
 	/*O6 code for HQ-422640 by liuyupei at 2024/10/10 end*/
+	/* touch-stock-align: stock gt9916 calls input_mt_sync_frame here (5.10 code) */
+	input_mt_sync_frame(input_dev);
 	input_sync(input_dev);
 
 	mutex_unlock(&input_dev->mutex);
@@ -2991,7 +2993,7 @@ static void goodix_set_game_work(struct work_struct *work)
 				/*ts_info("Update edge suppression data[] in game mode");*/
 				goodix_set_edge_filter_game(edge_filter_corner_size);
 			}
-				ret = hw_ops->game(goodix_core_data, data0, data1);
+				ret = hw_ops->game(goodix_core_data, data0, data1, !!goodix_core_data->gamemode_enabled);
 				game_edge_update_falg = false;
 				if (ret < 0) {
 					ts_err("send game mode fail");

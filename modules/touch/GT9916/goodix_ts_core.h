@@ -40,7 +40,7 @@
 #include <linux/fb.h>
 /* O6 code for HQ-390162 by liuyupei at 2024/6/28 end */
 /* N6 code for HQ-334519 by liaoxianguo at 2023/10/17 start */
-#include "../xiaomi/xiaomi_touch.h"
+#include "xiaomi_touch.h"
 /* N6 code for HQ-334519 by liaoxianguo at 2023/10/17 end */
 #define GOODIX_CORE_DRIVER_NAME			"goodix_ts"
 #define GOODIX_PEN_DRIVER_NAME			"goodix_ts,pen"
@@ -816,7 +816,7 @@ struct goodix_ts_hw_ops {
 	int (*palm_on)(struct goodix_ts_core *cd, bool on);
 	/*N6 code for HQ-305056 by zhangzhijian5 at 2023/10/26 end*/
 	/*O6 code for HQ-392899 by liaoxianguo at 2024/07/11 start*/
-	int (*game)(struct goodix_ts_core *cd, u8 data0, u8 data1);
+	int (*game)(struct goodix_ts_core *cd, u8 data0, u8 data1, bool on);
 	/*O6 code for HQ-392899 by liaoxianguo at 2024/07/11 end*/
 	/*N6 code for HQ-346302 by huangshiquan at 2023/11/09 start*/
 	int (*hdle_mode_set)(struct goodix_ts_core *cd, bool on);
@@ -1137,7 +1137,7 @@ int goodix_get_rawdata(struct device *dev, struct ts_rawdata_info *info);
 void goodix_set_grip_filter(int *source, int *sum);
 void goodix_set_edge_filter_normal(void);
 void goodix_set_edge_filter_game(int edge_filter_corner_size_index);
-int brl_game(struct goodix_ts_core *cd, u8 data0, u8 data1);
+int brl_game(struct goodix_ts_core *cd, u8 data0, u8 data1, bool on);
 extern int brl_Edge_suppression(struct goodix_ts_core *cd);
 /*O6 code for HQ-392899 by liaoxianguo at 2024/07/11 end*/
 #endif
