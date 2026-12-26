@@ -1,6 +1,6 @@
-# b13 — волна B13 (группа other): подпачки 1–3 (12/12) OK — ожидает волнового образа
+# b13 — волна B13 (группа other): подпачки 1–3 (12/12) — прошита и проверена на телефоне 26.12
 
-Статус: **12/12 OK — собраны/сверены/в дереве, ожидает волнового образа и прошивки.**
+Статус: **12/12 OK — собраны/сверены, в дереве, прошита и проверена на телефоне 26.12; принят RISK `mtk_sec_heap`.**
 Подпачки 1–2 — 10/10 OK (26.12.2026), подпачка 3 — 2/2 OK после пересборки 26.12.2026
 15:29. `mtk_sec_heap` до правки давал RISK только по `depends` (built
 `trusted_mem,iommu_gz,system_heap` vs сток `tmem_ffa,iommu_gz,system_heap`); в `build.sh`
@@ -248,7 +248,8 @@ mtk_rpmsg_mbox,mtk_sec_heap}.ko` (идентичны `stripped/`, sha свере
   которые `mtk_tmem_interop.c` использует безусловно. Риск: `trusted_mem.ko` из
   b10_misc собран без `CONFIG_MTK_PROT_MEM_SSHEAP_V2=1` (по его `.cmd`), т.е. его
   `struct ssheap_buf_info` без этих полей — возможен ABI-разрыв с `mtk_sec_heap.ko`;
-  проверить/пересобрать `trusted_mem` с этим макросом при волновом комплекте. `depends`
+  проверено на телефоне 26.12: в dtb нет `page-based-v2-enabled`, ABI совместим,
+  `mtk_sec_heap` работает с `trusted_mem` — RISK принят. `depends`
   стока `tmem_ffa,iommu_gz,system_heap`; провайдеры `iommu_gz.ko`/`trusted_mem.ko` в
   `stock-dlkm/lib/modules/`, `system_heap.ko` в `stock-vramdisk/`, символы в
   `stock.symvers.all`.
@@ -287,8 +288,48 @@ mtk_jpeg,mtk-cqdma,mtk_dramc,mtk-dvfsrc-devfreq,mtk-kpd,mtk-mbox-mailbox}.json`.
 
 ## Следующий шаг
 
-12/12 OK: все 12 модулей собраны, сверены и лежат в дереве (`vendor_dlkm` — 160 `.ko`,
-`vendor_ramdisk` — +1 `mtk_rpmsg_mbox.ko`). Далее — волновой образ `vendor_dlkm`/
-`vendor_ramdisk` (учесть риск ABI `CONFIG_MTK_PROT_MEM_SSHEAP_V2` в `trusted_mem.ko` из
-B10: при необходимости пересобрать `trusted_mem` с этим макросом), прошивка и проверка
-на телефоне.
+Волна закрыта: 12/12 OK, все 12 модулей собраны, сверены, лежат в дереве, прошиты и
+проверены на телефоне 26.12 (12/12 `Live`). Образы — `/mnt/ssd/kernel-src/b13-image/`,
+бэкап/откат B12 — `/mnt/hdd/emerald-backups/kit-20261226-b13/`. Коммиты `emerald-kernel`:
+`d7b04a3`, `6e327f2`, `9b94d32` (запушены в `github/main`). Принятый RISK — `mtk_sec_heap`
+(`depends` `tmem_ffa` как в стоке; `trusted_mem.ko` из B10 собран без
+`CONFIG_MTK_PROT_MEM_SSHEAP_V2`, но ABI совместим: в dtb нет `page-based-v2-enabled`,
+`mtk_sec_heap` работает с `trusted_mem`).
+
+## Проверка на телефоне (26.12, ~15:38, слот `_a`, userdebug, adb root)
+
+Образы — `/mnt/ssd/kernel-src/b13-image/`: `vendor_dlkm-b13.img`
+`88f69479cec5e571d0b0201aab1eb7a96c8a5a124270174cdd161115020d9a20` (51 904 512 Б, база B12
+`ec17f859…`, resize 51515392→51904512); `vendor_boot-b13.img`
+`6b7da381de5c951cf0386c60d057120a8a05a7b97e434a4a9031959a47abdbd7` (67 108 864 Б, база B12
+`eee03153…`). Прошито 26.12 ~15:36: `vendor_boot_a` из bootloader, `vendor_dlkm_a` из
+fastbootd (resize+flash). Бэкап/откат B12 — `/mnt/hdd/emerald-backups/kit-20261226-b13/`
+(`vendor_boot_a-b12-base.img` `eee03153…`, `vendor_dlkm_a-b12-base.img` `ec17f859…`,
+`SHASUMS.txt`; откат — resize обратно 51515392).
+
+- Телефон: `24.0-20261222-UNOFFICIAL-emerald`, userdebug, `adb root`;
+  `boot_completed=1`; **12/12 B13 `Live`** (`mt6375`, `mt6397`, `mt63xx_debug`,
+  `mtk_heap_debug`, `mtk_jpeg`, `mtk_cqdma`, `mtk_dramc`, `mtk_dvfsrc_devfreq`,
+  `mtk_kpd`, `mtk_mbox_mailbox`, `mtk_rpmsg_mbox`, `mtk_sec_heap`); **11/12 initcall
+  `returned 0`** (`mtk_rpmsg_mbox` — библиотека без initcall, в dmesg его нет; `mtk_dramc`
+  `returned 0` 604 usec, `mtk_dvfsrc_devfreq` 489, `mt6397` 5972, `mtk_kpd` 998, `mt6375`
+  55, `mtk_mbox_mailbox` 1083, `mtk_sec_heap` 2282, `mtk_jpeg` 1978, `mtk_cqdma` 1753,
+  `mtk_heap_debug` 1827, `mt63xx_debug` 519); 5 dlkm `.ko` в `/vendor_dlkm/lib/modules`
+  sha256 MATCH (`mtk_heap_debug 5b05aa9b`, `mtk_jpeg 4f0e71ba`, `mtk-cqdma a42931f3`,
+  `mtk_rpmsg_mbox 931fc4f6`, `mtk_sec_heap c60edcdb`); 8 ramdisk `.ko` подтверждены в
+  образе (cpio) и Live/initcall 0 (`mt6375 f4e33901`, `mt6397 aaa111b1`, `mt63xx-debug
+  a02f19d8`, `mtk_dramc 54568dea`, `mtk-dvfsrc-devfreq 7302f967`, `mtk-kpd b4f6bcce`,
+  `mtk-mbox-mailbox f150cd5c`, `mtk_rpmsg_mbox 931fc4f6`; на телефоне `/lib/modules` нет —
+  как в B09–B12).
+- Принятый RISK `mtk_sec_heap`: в `.modinfo` `depends tmem_ffa,iommu_gz,system_heap` как в
+  стоке (провайдер на телефоне `trusted_mem`); `trusted_mem.ko` из B10 собран без
+  `CONFIG_MTK_PROT_MEM_SSHEAP_V2=1`, но ABI с `mtk_sec_heap.ko` совместим — в dtb нет
+  `page-based-v2-enabled`, `mtk_sec_heap` держит `trusted_mem` (refcnt 1), `holders`:
+  `camera_fdvt_isp51`, `camera_mem`, `gz_main_mod`, `mdp_drv_mt6789` (+ `mtk_disp_sec`,
+  `mtk_heap_debug`, `mtk_vcodec_enc`, `mtk_vcodec_dec`, `mtk_vcu`, `widevine_driver`),
+  `trusted_mem_api_alloc` работает.
+- `dmesg`: Oops 0, BUG 0, kCFI 0, 5 WARNING (те же, что в B09–B12); `logcat` FATAL/ANR 0
+  (известный `MI_RIC`), новых падений в dropbox нет (последняя запись `SYSTEM_AUDIT`
+  15:00:13 = B12). `/data` f2fs rw, `mtk-jpeg` enc — `/dev/video0` зарегистрирован,
+  камера — 3 устройства, Wi-Fi `wlan0` `192.168.1.238`, battery 100 % `Charging` USB,
+  `system_server` работает. Логи — `~/projects/emerald-build/logs/phone/2026-12-26-1540-b13-test/`.
