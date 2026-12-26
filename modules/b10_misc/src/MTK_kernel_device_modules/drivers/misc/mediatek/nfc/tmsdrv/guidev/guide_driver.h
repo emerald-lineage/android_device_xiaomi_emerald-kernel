@@ -9,7 +9,7 @@
 #include "../nfc/nfc_driver.h"
 
 /*********** PART1: Define Area ***********/
-#define GUIDEDEV_NAME         "tms,nfc"
+#define GUIDEDEV_NAME         "nxp,sn-nci"
 #ifdef TMS_MOUDLE
 #undef TMS_MOUDLE
 #define TMS_MOUDLE            "Guidev"
