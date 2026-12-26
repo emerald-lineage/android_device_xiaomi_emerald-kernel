@@ -1,8 +1,10 @@
 #!/bin/bash
 # B11 core sub-batch 1 (5 of 12): zsmalloc, zram, cfg80211, rfkill, arm_dsu_pmu.
 # B11 core sub-batch 2 (5 of 12): 8250_mtk, pmsr, sec, uload_ind, vdec_fmt.
+# B11 core sub-batch 3 (2 of 12): vip_engine, widevine_driver.
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
-# reorder modinfo depends to stock, strip debug info and verify each .ko.
+# reorder modinfo depends to stock (vip_engine: rewrite depends string explicitly),
+# strip debug info and verify each .ko.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -17,7 +19,9 @@
 #                   pmsr (depends tinysys-scmi), sec (stock .ko identical in both
 #                   sections, built/verified once), uload_ind (depends load_track),
 #                   vdec_fmt (vdec-fmt.ko, depends mtk-smi-dbg,mtk-cmdq-drv-ext,
-#                   iommu_debug,mtk-icc-core)
+#                   iommu_debug,mtk-icc-core),
+#                   vip_engine (depends scheduler,cpufreq_sugov_ext,mtk_core_ctl,
+#                   task_turbo,mtk_fpsgo_v8,mtk_sbe), widevine_driver (depends mtk_sec_heap)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -39,7 +43,7 @@ export B11=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 XOS=$SRC/Xiaomi_Kernel_OpenSource
-ALL="zsmalloc zram cfg80211 rfkill arm_dsu_pmu 8250_mtk pmsr sec uload_ind vdec_fmt"
+ALL="zsmalloc zram cfg80211 rfkill arm_dsu_pmu 8250_mtk pmsr sec uload_ind vdec_fmt vip_engine widevine_driver"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -53,6 +57,8 @@ module_dir() { case $1 in
   sec) echo "$1/drivers/misc/mediatek/masp/asfv3" ;;
   uload_ind) echo "$1/drivers/misc/mediatek/performance/uload_ind" ;;
   vdec_fmt) echo "$1/drivers/misc/mediatek/vdec_fmt" ;;
+  vip_engine) echo "$1/drivers/misc/mediatek/task_turbo" ;;
+  widevine_driver) echo "$1/drivers/misc/mediatek/widevine_drm" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -61,11 +67,13 @@ src_subtree() { case $1 in
   sec) echo drivers/misc/mediatek/masp/asfv3 ;;
   uload_ind) echo drivers/misc/mediatek/performance/uload_ind ;;
   vdec_fmt) echo drivers/misc/mediatek/vdec_fmt ;;
+  vip_engine) echo drivers/misc/mediatek/task_turbo ;;
+  widevine_driver) echo drivers/misc/mediatek/widevine_drm ;;
 esac; }
 
 stock_dir() { case $1 in
   zsmalloc|zram|arm_dsu_pmu|8250_mtk|sec) echo "$STOCK_RAMDISK" ;;
-  cfg80211|rfkill|pmsr|uload_ind|vdec_fmt) echo "$STOCK_DLKM" ;;
+  cfg80211|rfkill|pmsr|uload_ind|vdec_fmt|vip_engine|widevine_driver) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -88,7 +96,7 @@ prepare() {
   d=$B/mods/$(module_dir arm_dsu_pmu); mkdir -p "$d"
   cp "$XOS/drivers/perf/arm_dsu_pmu.c" "$d/"
 
-  for m in 8250_mtk pmsr sec uload_ind vdec_fmt; do
+  for m in 8250_mtk pmsr sec uload_ind vdec_fmt vip_engine widevine_driver; do
     d=$B/mods/$(module_dir $m); mkdir -p "$d"
     cp -a "$MD/$(src_subtree $m)/." "$d/"
   done
@@ -112,12 +120,53 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [zsmalloc]=zsmalloc [zram]=zram [cfg80211]=cfg80211 [rfkill]=rfkill [arm_dsu_pmu]=arm_dsu_pmu [8250_mtk]=8250_mtk [pmsr]=pmsr [sec]=sec [uload_ind]=uload_ind [vdec_fmt]=vdec-fmt )
+# Rewrite modinfo 'depends' to the stock module's string even when the length differs.
+# Needed by vip_engine: stock.symvers marks fbt/eara as provided by mtk_fpsgo_v3, while
+# the stock .ko says depends ...mtk_fpsgo_v8,mtk_sbe (imports/CRCs are identical). The
+# string is rewritten via llvm-objcopy --update-section .modinfo so the ELF section
+# size/offsets stay consistent.
+patch_depends_explicit() {
+  local ko=$1 stock=$2 want tmp
+  want=$(python3 - "$stock" <<'PY'
+import sys
+data = open(sys.argv[1], 'rb').read()
+if data.count(b'depends=') != 1:
+    raise SystemExit(f"{sys.argv[1]}: expected one 'depends='")
+i = data.index(b'depends=') + len(b'depends=')
+j = data.index(b'\0', i)
+sys.stdout.write(data[i:j].decode())
+PY
+)
+  [ -n "$want" ] || { echo "  depends: empty stock string"; return 1; }
+  tmp=$(mktemp -d)
+  llvm-objcopy --dump-section ".modinfo=$tmp/modinfo" "$ko"
+  python3 - "$tmp/modinfo" "$want" <<'PY'
+import sys
+path, want = sys.argv[1], sys.argv[2].encode()
+data = open(path, 'rb').read()
+if data.count(b'depends=') != 1:
+    raise SystemExit(f"{path}: expected one 'depends='")
+i = data.index(b'depends=') + len(b'depends=')
+j = data.index(b'\0', i)
+cur = data[i:j]
+if cur != want:
+    print(f"  depends rewrite: {cur.decode()} -> {want.decode()}")
+    data = data[:i] + want + data[j:]
+    open(path, 'wb').write(data)
+else:
+    print(f"  depends explicit ok: {want.decode()}")
+PY
+  llvm-objcopy --update-section ".modinfo=$tmp/modinfo" "$ko"
+  rm -rf "$tmp"
+}
+
+declare -A KO=( [zsmalloc]=zsmalloc [zram]=zram [cfg80211]=cfg80211 [rfkill]=rfkill [arm_dsu_pmu]=arm_dsu_pmu [8250_mtk]=8250_mtk [pmsr]=pmsr [sec]=sec [uload_ind]=uload_ind [vdec_fmt]=vdec-fmt [vip_engine]=vip_engine [widevine_driver]=widevine_driver )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
   python3 "$TOOLS/patch_exports_to_stock.py" "$ko" "$stock"
   python3 "$HERE/patch_depends_to_stock.py" "$ko" "$stock"
+  if [ "$m" = vip_engine ]; then patch_depends_explicit "$ko" "$stock"; fi
   cp "$ko" "$B/stripped/$n.ko"
   llvm-strip --strip-debug "$B/stripped/$n.ko"
 done

@@ -1,4 +1,4 @@
-# b11_core — волна B11 (core-kernel): подпачки 1–2 (10 из 12 модулей) собраны и сверены (26.12)
+# b11_core — волна B11 (core-kernel): подпачки 1–3 (12 из 12 модулей) собраны и сверены (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`
 и `Xiaomi_Kernel_OpenSource`). **Подпачка 1 (5 модулей):** **vendor_ramdisk** — `zsmalloc`
@@ -16,14 +16,14 @@
 camera/wlan (`modules/b11`, стенд `/mnt/ssd/kernel-src/b11-build/`); стенд этой подпачки —
 `/mnt/ssd/kernel-src/b11-core-build/` (`mods/`, `stripped/`, `verify/`).
 
-**Статус: подпачки 1+2 из 12 модулей волны B11 — собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`),
-сверены (`verify_mod.py` 10/10 OK). Остались модули подпачки 3: `vip_engine`,
-`widevine_driver` (2 из 12). Всё лежит только в `modules/b11_core/` (не закоммичено,
-в дерево/образ и на оборудование не ставится). Ожидает подпачку 3 и волновой образ/телефон.**
+**Статус: все 12/12 модулей волны B11 собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены
+(`verify_mod.py` 12/12 OK) и лежат в дереве (`vendor_ramdisk`/`vendor_dlkm`). В сборку/образ
+ещё не включены (не закоммичено, на оборудование не ставится). Ожидает волнового
+образа/телефона.**
 
 Раскладка при установке (волновой образ): **vendor_ramdisk** —
 `{zsmalloc,zram,arm_dsu_pmu,8250_mtk,sec}.ko`; **vendor_dlkm** —
-`{cfg80211,rfkill,arm_dsu_pmu,sec,pmsr,uload_ind,vdec-fmt}.ko`.
+`{cfg80211,rfkill,arm_dsu_pmu,sec,pmsr,uload_ind,vdec-fmt,vip_engine,widevine_driver}.ko`.
 
 ## Состав (подпачка 1)
 
@@ -59,16 +59,54 @@ camera/wlan (`modules/b11`, стенд `/mnt/ssd/kernel-src/b11-build/`); сте
 (`fmt_dump_addr_reg`), real-diff 0; opcode-only отличий нет. `sec` — один `.ko` на два
 раздела (стоковые копии `stock-vramdisk/sec.ko` и `stock-dlkm/lib/modules/sec.ko` идентичны).
 
+## Состав (подпачка 3, собрана и сверена)
+
+| Модуль | Раздел | Источник (tanzanite 6.12) | stripped .ko / размер / sha256 | verify_mod (имп. / kCFI / эксп. / depends) |
+|---|---|---|---|---|
+| `vip_engine` | vendor_dlkm | `MTK_kernel_device_modules/drivers/misc/mediatek/task_turbo/{vip_engine.c,vip_engine.h,trace_vip_engine.h}` | `vip_engine.ko` / 187304 / `a2e70f5d8b74eb8fca4ad2dd5ca8a85e6b8f926b4eae729d7138d9efac467d2c` | OK: 111/111, 158/158 (0), 30/30, `scheduler,cpufreq_sugov_ext,mtk_core_ctl,task_turbo,mtk_fpsgo_v8,mtk_sbe` |
+| `widevine_driver` | vendor_dlkm | `MTK_kernel_device_modules/drivers/misc/mediatek/widevine_drm/{widevine_driver.c,widevine_driver.h}` | `widevine_driver.ko` / 25344 / `a3e1a2e8e5e3ef2751481d7f16cf9d1007f83efa6990e165f8cf756347f99c21` | OK: 23/23, 8/8 (0), 0/0, `mtk_sec_heap` |
+
+**2/2 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают,
+`depends` и modinfo совпадают со стоком. `patch_exports_to_stock.py`: 2 CRC у `vip_engine`
+(`loom_set_cpus_allowed_ptr_by_kernel_fp`, `set_task_priority`), 0 CRC у `widevine_driver`.
+`patch_depends_to_stock.py`: порядок совпал у обоих; у `vip_engine` depends отличается
+набором (см. грабли ниже) и дописывается `patch_depends_explicit`.
+
+## Подпачка 3: флаги, обоснование и грабли
+
+- **`vip_engine`.** 1 объект `vip_engine.c`; `-DCONFIG_MAX_NR_CPUS=8`,
+  `-UCONFIG_MTK_SCHED_FAST_LOAD_TRACKING` (в стоке нет `flt_*`);
+  `-I$(src) -I$(srctree) -I$(DMP)/drivers/misc/mediatek/sched{,/eas,/core_ctl}`;
+  `CONFIG_MTK_TASK_TURBO=1`, `CONFIG_MTK_VIP_ENGINE=1`, `CONFIG_MTK_SCHED_VIP_TASK=1`,
+  `CONFIG_MTK_CORE_CTL=1`, `CONFIG_MTK_FPSGO_V8=1`, `CONFIG_MTK_SBE=1` (mgk_defs);
+  `CONFIG_MTK_SCHED_FAST_LOAD_TRACKING` в mgk_defs=1, выключен локально. **Грабли depends:**
+  `patch_depends_to_stock.py` не смог переставить depends (набор другой) — сборка видит
+  провайдера `mtk_fpsgo_v3` из `stock.symvers.all`, а сток зависит от
+  `mtk_fpsgo_v8,mtk_sbe`; `patch_depends_explicit` переписывает `.modinfo` `depends=` на
+  стоковый (`scheduler,cpufreq_sugov_ext,mtk_core_ctl,task_turbo,mtk_fpsgo_v8,mtk_sbe`)
+  через `llvm-objcopy --update-section`. 2 CRC экспорта (`loom_set_cpus_allowed_ptr_by_kernel_fp`,
+  `set_task_priority`).
+- **`widevine_driver`.** 1 объект `widevine_driver.c`;
+  `-I$(src) -I$(DMP)/drivers/dma-buf/heaps` (`mtk_heap.h`); `CONFIG_MTK_WIDEVINE_DRM=1`
+  (mgk_defs). 23/23 имп., 8/8 kCFI, 0/0 эксп., depends `mtk_sec_heap`.
+
+Подробности и обоснование — `/mnt/ssd/kernel-src/b11-core-build/prep-sub3.md`.
+
 ## Файлы
 
-- `build.sh` — 10 модулей (подпачки 1+2), `B=/mnt/ssd/kernel-src/b11-core-build`, лог
+- `build.sh` — 12 модулей (подпачки 1–3); для `vip_engine` после
+  `patch_depends_to_stock.py` вызывается `patch_depends_explicit` (переписывает
+  `.modinfo` `depends=` на стоковый `...mtk_fpsgo_v8,mtk_sbe` через
+  `llvm-objcopy --update-section`, т.к. `stock.symvers.all` даёт провайдера
+  `mtk_fpsgo_v3`); `B=/mnt/ssd/kernel-src/b11-core-build`, лог
   `build-$(date +%Y%m%d).log`, strip в `stripped/`, `patch_exports_to_stock.py` +
   `patch_depends_to_stock.py`, `verify_mod.py` + таблица, «ИТОГ: N/N OK», `BUILD_OK`;
   `export B11=$HERE`, `MTK_PLATFORM=mt6789`.
 - `common.mk` — из b10_misc (`include $(B11)/mgk_defs.mk`).
 - `mgk_defs.mk` — копия b10_misc (конфиг 2.27).
-- `mk/{zsmalloc,zram,cfg80211,rfkill,arm_dsu_pmu}.mk` (подпачка 1) и
-  `mk/{8250_mtk,pmsr,sec,uload_ind,vdec_fmt}.mk` (подпачка 2).
+- `mk/{zsmalloc,zram,cfg80211,rfkill,arm_dsu_pmu}.mk` (подпачка 1),
+  `mk/{8250_mtk,pmsr,sec,uload_ind,vdec_fmt}.mk` (подпачка 2) и
+  `mk/{vip_engine,widevine_driver}.mk` (подпачка 3).
 - `src/...` — снимки tanzanite 6.12: `MTK_kernel_device_modules/mm/zsmalloc.c`,
   `MTK_kernel_device_modules/drivers/misc/mediatek/zram/` (4 файла), XOS
   `net/wireless/` (29 `.c`, 8 `.h`, `certs/{sforshee,wens}.hex`), XOS `net/rfkill/`
@@ -77,8 +115,10 @@ camera/wlan (`modules/b11`, стенд `/mnt/ssd/kernel-src/b11-build/`); сте
   `MTK_kernel_device_modules/drivers/misc/mediatek/pmsr/` (2 файла),
   `MTK_kernel_device_modules/drivers/misc/mediatek/masp/asfv3/{sec,inc}/` (16 файлов),
   `MTK_kernel_device_modules/drivers/misc/mediatek/performance/uload_ind/` (1 файл),
-  `MTK_kernel_device_modules/drivers/misc/mediatek/vdec_fmt/` (8 файлов). Без `.o/.cmd/.ko`
-  и Kbuild.
+  `MTK_kernel_device_modules/drivers/misc/mediatek/vdec_fmt/` (8 файлов); подпачка 3 —
+  `MTK_kernel_device_modules/drivers/misc/mediatek/task_turbo/` (3 файла: `vip_engine.c`,
+  `vip_engine.h`, `trace_vip_engine.h`) и `.../widevine_drm/` (2 файла:
+  `widevine_driver.c`, `widevine_driver.h`). Без `.o/.cmd/.ko` и Kbuild.
 - `patch_depends_to_stock.py` — копия из b10_misc.
 
 ## Отличия конфигурации и грабли (подпачка 1)
@@ -128,8 +168,8 @@ camera/wlan (`modules/b11`, стенд `/mnt/ssd/kernel-src/b11-build/`); сте
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b11-core-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (одна сборка 10 модулей, запись `=== 2026-12-26 13:48:41`,
-`BUILD_OK`, `ИТОГ: 10/10 OK`). Юнит `emerald-kernel-mod`
+`build-20261226.log` (одна сборка 12 модулей, запись `=== 2026-12-26 14:00:49`,
+`BUILD_OK`, `ИТОГ: 12/12 OK`). Юнит `emerald-kernel-mod`
 (`MemoryHigh=11G`, `OOMScoreAdjust=800`). Запуск:
 
 ```
@@ -138,12 +178,14 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
   bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b11_core/build.sh
 ```
 
-`verify_mod.py` 10/10 OK (подпачка 1: 5/5; подпачка 2: 5/5). `strip` в `stripped/` —
-10 `.ko`: `{zsmalloc,zram,cfg80211,rfkill,arm_dsu_pmu,8250_mtk,pmsr,sec,uload_ind,vdec-fmt}.ko`.
+`verify_mod.py` 12/12 OK (подпачки 1–3: 5/5 + 5/5 + 2/2). `strip` в `stripped/` —
+12 `.ko`: `{zsmalloc,zram,cfg80211,rfkill,arm_dsu_pmu,8250_mtk,pmsr,sec,uload_ind,vdec-fmt,vip_engine,widevine_driver}.ko`.
 `patch_exports_to_stock.py`: 126 CRC у `cfg80211`, 1 CRC у `rfkill` (`rfkill_alloc`),
-11 CRC у `8250_mtk` (`mtk8250_*`), 0 CRC у остальных 7. `patch_depends_to_stock.py`: порядок
-совпал у всех 10. Подготовка и обоснование флагов —
-`/mnt/ssd/kernel-src/b11-core-build/prep-sub1.md` и `prep-sub2.md`; json — `verify/*.json`.
+11 CRC у `8250_mtk` (`mtk8250_*`), 2 CRC у `vip_engine`, 0 CRC у остальных 8.
+`patch_depends_to_stock.py`: порядок совпал у 11, у `vip_engine` depends дописан
+`patch_depends_explicit`. Подготовка и обоснование флагов —
+`/mnt/ssd/kernel-src/b11-core-build/prep-sub1.md`, `prep-sub2.md`, `prep-sub3.md`;
+json — `verify/*.json`.
 
 ## Подпачка 2: флаги, обоснование и грабли
 
@@ -197,5 +239,6 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
 
 ## Следующий шаг
 
-Подпачка 3 — оставшиеся 2 модуля волны B11 (12 из 12): `vip_engine`, `widevine_driver`.
-Затем волновой образ и проверка на телефоне. До этого модули никуда не ставятся.
+Все 12 `.ko` разложены (`vendor_ramdisk` 5, `vendor_dlkm` 9 — `arm_dsu_pmu` и `sec` в обоих
+разделах), код/`mk`/`build.sh` готовы, но не закоммичены. Дальше — закоммитить `modules/b11_core`
+и новые `.ko`, затем волновой образ и проверка на телефоне. До этого модули никуда не ставятся.
