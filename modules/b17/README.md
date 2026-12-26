@@ -1,12 +1,13 @@
-# b17 — волна B17 (хвост из 5 `built`): подготовлено к тестовой прошивке (не прошито)
+# b17 — волна B17 (хвост из 5 `built`): прошита и проверена на телефоне — PASS (5/5 `tested`)
 
-Статус: **B17 — подготовлено к тестовой прошивке.** 5 модулей (2 rebuilt чек-поинт:
-`mtk_peak_power_budget`, `gt9916`; 3 Mali `mali_kbase`/`mali_mgm`/`mali_prot_alloc` уже live
-на B16). `.ko` разложены в дереве (`vendor_dlkm/` 5 файлов, `vendor_ramdisk/` — копия
-`gt9916.ko`), запущен `verify_mod.py`, вердикты зафиксированы ниже (2 OK, 1 FAIL принят как
-исправление стока, Mali 2 OK + 1 FAIL по 12 CRC экспортов без потребителей). Сборка/образ/
-прошивка/проверка на телефоне ещё не выполнялись; `status.tsv` не правился (5 модулей
-по-прежнему `built`).
+Статус: **B17 — PASS, все 5 модулей `tested` (26.12, прошита 18:55, проверка 19:03).**
+5 модулей (2 rebuilt чек-поинт: `mtk_peak_power_budget`, `gt9916`; 3 Mali
+`mali_kbase`/`mali_mgm`/`mali_prot_alloc` уже live на B16). `.ko` разложены в дереве
+(`vendor_dlkm/` 5 файлов, `vendor_ramdisk/` — копия `gt9916.ko`), вердикты `verify_mod.py`
+ниже (2 OK, 1 FAIL принят как исправление стока, Mali 2 OK + 1 FAIL по 12 CRC экспортов без
+потребителей). Образы собраны, прошиты, проверены на телефоне (подробно — раздел «Прошивка и
+проверка на телефоне» ниже). `status.tsv`: 388 `tested` / 0 `verified` / 0 `built` /
+0 `source` / 10 `closed`.
 
 Состав (5 модулей): `mtk_peak_power_budget` (`vendor_dlkm`), `gt9916`
 (`vendor_dlkm+vendor_ramdisk`), `mali_kbase_mt6789_a16w_jm`, `mali_mgm_mt6789_a16w_jm`,
@@ -87,20 +88,65 @@
   `/tmp/opencode/gpu-test/`; полная сверка здесь — `verify_mod.py` (JSON выше).
   Ограничение: r54p0 старше стока r54p1, паритет по FPS/рендеру, не выигрыш.
 
-## План тестовой прошивки B17 (ещё не выполнено)
+## Прошивка и проверка на телефоне (26.12, PASS, 5/5 `tested`)
 
-1. Собрать тестовый `vendor_dlkm` от базы B16 (и `vendor_boot` с recovery-копией `gt9916.ko`,
-   если нужно) с 5 модулями; бэкап → ревью `install` → flash `vendor_dlkm_a` (и `vendor_boot_a`).
-2. Проверить на телефоне: sha 5 `.ko` совпали; `/proc/modules` — `mtk_peak_power_budget`,
-   `gt9916`, 3 Mali `Live`, refcnt/coresize; `dmesg` сразу после загрузки — нет `Unknown symbol`,
-   `disagrees about version`, kCFI/Oops/BUG/новых AVC; initcall `returned 0`; `grep
-   mtk_peak_power_budget` и `gt9916` присутствуют; регресс prev Live нет; `dumpsys gpu` без
-   ошибок; 3 камеры; SurfaceFlinger OK.
-3. Ограничения для `tested`: `mtk_peak_power_budget` — без DT-узла (probe не вызывается),
-   `gt9916` — без Goodix-панели (только паритет со стоком); явно отметить в отчёте.
-4. После OK — обновить `status.tsv` (делает старшая модель/волна, не worker).
+**Образы** (`/mnt/ssd/kernel-src/b17-image/`, собраны `make_dlkm.py` / `make_vb.py` от базы
+снятой с телефона B16, `notes.md`, `README.txt`, `images.sha256`):
+- `vendor_boot-b17.img` — `883ed7a4…` (`883ed7a4ba5ece214b3ed535d5e2917469025d8ce5f4041d407638ca9b669427`),
+  67 108 864 Б (ramdisk: 1 модуль `gt9916`, `verify_image` AVB OK);
+- `vendor_dlkm-b17.img` — `d3064fe9…` (`d3064fe9bece744ee461deab91f1d8dd85473f7db6dcc4b24eef6f07db7df8b3`),
+  54 071 296 Б (заменены `mtk_peak_power_budget` и `gt9916`; Mali trio = база B16;
+  `fsck.erofs` OK; раздел вырос 53 456 896 → 54 071 296, resize `54071296`).
+
+**Бэкап/откат B16** — `/mnt/hdd/emerald-backups/kit-20261226-b17/`:
+`vendor_boot_a-b16-base.img` (`51b16b57…`, 67 108 864 Б),
+`vendor_dlkm_a-b16-base.img` (`302438e4…`, 53 456 896 Б), `SHASUMS.txt` (OK).
+Откат: `fastboot flash vendor_boot_a …vendor_boot_a-b16-base.img` → `fastboot reboot fastboot`
+→ `fastboot resize-logical-partition vendor_dlkm_a 53456896` → `fastboot flash vendor_dlkm_a
+…vendor_dlkm_a-b16-base.img` → `fastboot reboot`.
+
+**Прошивка** (18:55, слот `_a`, лог `/mnt/ssd/kernel-src/b17-image/flash.log`): `vendor_boot_a`
+flash OK → fastbootd resize `vendor_dlkm_a` до `54071296` → flash `vendor_dlkm_a` OK → reboot.
+Телефон загрузился 18:55:27 (build 2.27, слот `_a`, adb доступен).
+
+**Инцидент 18:56:49 (`usb 1-1: USB disconnect`)** — физическое отключение кабеля пользователем
+(для звонка), НЕ сбой B17 и НЕ повод для отката. Откат не выполнялся. Автоматический `collect.sh`
+в 18:57–19:01 прошёл без телефона (все файлы пустые); `summary.txt` в каталоге логов — старый
+STOP, не финальный. После возврата кабеля повторный `collect.sh` в 19:03 — PASS (файлы того же
+каталога `~/projects/emerald-build/logs/phone/2026-12-26-1852-b17-test/`).
+
+**Результаты проверки 19:03 (PASS):**
+- `status.tsv`: 5/5 `tested`;
+- sha256 5/5 `.ko` в `/vendor_dlkm/lib/modules/` — MATCH; `gt9916` в ramdisk `vendor_boot_a`
+  (`aab55e9a…`) — MATCH; разделы: `vendor_boot_a` `883ed7a4…` (67 108 864 Б),
+  `vendor_dlkm_a` `d3064fe9…` (54 071 296 Б);
+- `/proc/modules`: 5/5 `Live` (`mtk_peak_power_budget`, `gt9916`, kbase mgm prot_alloc);
+- dmesg: `mtk_peak_power_budget` без `Unknown symbol` и без `disagrees about version of symbol
+  gpufreq_set_mfgsys_config` (CRC-фикс работает); initcall подтверждён только `initcall [gt9916]
+  returned 0` (`console-ramoops`), для остальных 4 модулей initcall-строки не сохранились
+  (кольцо dmesg вытеснено verbose wlan, начинается с 113 с; Live/sha 5/5 подтверждены);
+  Oops/BUG/kCFI = 0; WARNING = 2 (как на B16; кольцо вытеснено, `console-ramoops` показывает
+  те же 2);
+- logcat: FATAL/ANR = 0; dropbox новых нет (как B16);
+- регрессия: прошлые модули 64/64 `Live` (B16 4 + B15..B11 12 и т.д.);
+- функционально: `/data` f2fs rw, `wlan0`, battery, 6 overlays, `system_server`/SurfaceFlinger/
+  SystemUI; 3 камеры (`video0-2`), `/dev/mali0`, `dumpsys gpu` gl/vk errors 0; `fts_ts` на
+  `spi1.0`; `gt9916` не активен (Goodix-устройства на этом экземпляре нет) — тест только на
+  загрузку/паритет; `mtk_peak_power_budget` — без DT-узла (probe не вызывается), проверены
+  загрузка/initcall/лог.
+
+**Принятые RISK (с USER-OK):**
+- Mali trio: kbase 12 CRC экспортов отличаются от r54p1 (потребителей в стоковых модулях нет),
+  mgm/prot_alloc OK — принято;
+- `mtk_peak_power_budget`: единственный CRC-diff `gpufreq_set_mfgsys_config` (сток
+  `0xd3c83ef1` vs реальный провайдер `mtk_gpufreq_wrapper_legacy` `0x07fe1938`) — принято как
+  исправление несогласованности стока;
+- `gt9916`: ABI 42-mode (`xiaomi_touch.h` из `FT3683G`), `xiaomi_touch_interfaces` 3568 Б —
+  принято (на этом телефоне панель не Goodix).
 
 ## Дальше
 
-B16 закрыта (4/4 `tested`). B17 — 5 модулей подготовлены (`.ko` в дереве, вердикты в JSON),
-ждут сборки тестового образа и прошивки.
+B17 закрыта — все 388 открытых модулей `tested` (388 `tested` / 0 `verified` / 0 `built` /
+0 `source` / 10 `closed`; 10 `closed` — стоковые, не трогаем). Телефон на B17 (слот `_a`).
+Долг: `~/lineage/device/xiaomi/emerald/patch-images.py` не синхронизирован с B05–B17
+(следующий шаг — синхронизировать под релиз 2.28 или проверить, что нужно).
