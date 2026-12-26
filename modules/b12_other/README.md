@@ -1,4 +1,4 @@
-# b12_other — волна B12 (группа other): подпачки 1–3 (12 из 12 модулей)
+# b12_other — волна B12 (группа other): подпачки 1–3 (12 из 12 модулей) собраны, сверены, прошиты и проверены на телефоне (26.12)
 
 Новая волна для batch B12 (группа `other`, 12 модулей). Каталог отдельный от старой
 волны camera/platform/display: `modules/b12` занят ею и не тронут, новая волна —
@@ -28,8 +28,11 @@ miev-инструментации (`cdev_tevent_*`, `depends` `miev`), функ�
 драйвере нет; на подтверждение ревьюера. Подпачка 3: `mcDrvModule` OK, `mitee` OK,
 `mi_memory` — RISK (исходник 5.10 из MiCode malachite-u-oss; в стоке 305 есть
 vendor-специфичные xbstor/ymtc HR-функции, которых нет в 5.10-доноре; на
-подтверждение ревьюера). **Ожидает сборки волнового образа**; 3 RISK на
-подтверждение ревьюера; на телефон не шито, коммитов нет.
+подтверждение ревьюера). **Прошита и проверена на телефоне 26.12** (12/12 `Live`,
+слот `_a`); коммиты `a4ee9df`, `247b3db`, `610ce12` (запушены). 3 RISK
+(`haptic`/`fshaptic_o` — logging-only `cdev_tevent_*`; `mi_memory` — xbstor/ymtc HR)
+приняты: на телефоне 12/12 `Live`, initcall 0, регрессов нет. В `status.tsv` все
+12 → `tested`.
 
 ## Состав (подпачка 1)
 
@@ -307,6 +310,39 @@ mediatek-cpufreq-hw,emi,emi-mpu,haptic,fshaptic_o,mcDrvModule,mitee,mi_memory}.k
 
 ## Следующий шаг
 
-1. 3 RISK (`haptic`/`fshaptic_o` — `cdev_tevent_*`/`depends miev`; `mi_memory` —
-   xbstor/ymtc HR и `__fortify_panic`) на подтверждение ревьюера.
-2. Сборка волнового образа (12 модулей) и прошивка/проверка на телефоне.
+Все 12 `.ko` разложены (`vendor_dlkm` 3, `vendor_ramdisk` 9), код/`mk`/`build.sh`
+закоммичены (`a4ee9df`, `247b3db`, `610ce12`), волновой образ собран, прошит и
+проверен на телефоне 26.12 (12/12 `Live`). Волна закрыта; 3 RISK
+(`haptic`/`fshaptic_o`, `mi_memory`) приняты.
+
+## Проверка на телефоне (26.12, ~15:00, слот `_a`, userdebug, adb root)
+
+Образы — `/mnt/ssd/kernel-src/b12-other-image/`: `vendor_dlkm-b12-other.img`
+`ec17f85971f28affc20e20d72b13ac24e15b62fce6779b3e8e40bef0a18dfe5a` (51 515 392 Б,
+база B11 `c7946893…` 51 462 144 Б, resize 51462144→51515392);
+`vendor_boot-b12-other.img`
+`eee0315342b1eb5971622cc5276834d4ad6fd665a705dce56e60bad38835ac7f` (67 108 864 Б,
+база B11 `2c9a6f27…`). Прошито 26.12 ~14:58: `vendor_boot_a` из bootloader,
+`vendor_dlkm_a` из fastbootd (resize+flash). Бэкап/откат B11 —
+`/mnt/hdd/emerald-backups/kit-20261226-b12/` (`vendor_boot_a-b11-base.img` `2c9a6f27…`,
+`vendor_dlkm_a-b11-base.img` `c7946893…`, `SHASUMS.txt`; откат — resize обратно
+51462144).
+
+- Телефон: `24.0-20261222-UNOFFICIAL-emerald`, userdebug, `adb root`;
+  `boot_completed=1`; **12/12 B12 `Live`** (`libarc4`, `binder_prio`, `mi_wmark`,
+  `i2c_mt65xx`, `mediatek_cpufreq_hw`, `emi`, `emi_mpu`, `haptic`, `fshaptic_o`,
+  `mcDrvModule`, `mitee`, `mi_memory`); **12/12 initcall `returned 0`** (`libarc4` —
+  библиотека без initcall); 3 dlkm `.ko` в `/vendor_dlkm/lib/modules` совпали sha256
+  со сборкой (`libarc4 b49382b9`, `binder_prio a11c7dff`, `mi_wmark 0700fea1`); 9
+  ramdisk `.ko` подтверждены в образе (cpio) и Live/initcall 0 (`i2c-mt65xx 7434da14`,
+  `mediatek-cpufreq-hw 1f0e0f81`, `emi 969eb7e0`, `emi-mpu 794bebd8`, `haptic 1ec996db`,
+  `fshaptic_o 75af14f1`, `mcDrvModule e6ff7677`, `mitee bea1feb9`, `mi_memory a5c9e453`;
+  на телефоне `/lib/modules` нет — как в B09–B11).
+- 3 принятых RISK: `haptic`/`fshaptic_o` (отсутствует только miev-логирование
+  `cdev_tevent_*`, `depends` пуст вместо `miev`; функциональность проверена — `haptic`
+  `aw8622x` отработал) и `mi_memory` (vendor-специфичные xbstor/ymtc HR и
+  `__fortify_panic`; `/sys/class/mi_memory/mi_memory_device` есть).
+- dmesg: Oops 0, BUG 0, kCFI 0, 5 WARNING (те же, что в B09–B11); logcat FATAL/ANR 0
+  (известный `MI_RIC`), новых падений в dropbox нет. `/data` f2fs rw, i2c-устройства на
+  месте, Wi-Fi `wlan0` `192.168.1.238`, battery 100 % `Charging` USB, `system_server`
+  работает. Логи — `~/projects/emerald-build/logs/phone/2026-12-26-1505-b12-other-test/`.
