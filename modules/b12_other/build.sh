@@ -2,8 +2,10 @@
 # B12 other (группа other, 12 модулей):
 #   sub-batch 1 (5 modules): libarc4, binder_prio, mi_wmark, i2c_mt65xx,
 #     mediatek_cpufreq_hw (built, 5/5 OK);
-#   sub-batch 2 (4 modules): emi, emi_mpu, haptic, fshaptic_o (prepared,
-#     not built yet; see prep-sub2.md).
+#   sub-batch 2 (4 modules): emi, emi_mpu, haptic, fshaptic_o (built,
+#     2 OK + 2 RISK; see prep-sub2.md);
+#   sub-batch 3 (3 modules): mcDrvModule, mitee, mi_memory (prepared,
+#     not built yet; see prep-sub3.md).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -20,6 +22,8 @@
 #   sub2 vendor_ramdisk: emi (emi.ko, dep emi-mpu), emi_mpu (emi-mpu.ko, dep aee_aed),
 #                        haptic (haptic.ko, stock dep miev), fshaptic_o (fshaptic_o.ko,
 #                        stock dep miev)
+#   sub3 vendor_ramdisk: mcDrvModule (mcDrvModule.ko, dep —), mitee (mitee.ko, dep —),
+#                        mi_memory (mi_memory.ko, dep ufs-mediatek-mod)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -27,7 +31,7 @@ B=${BUILD:-/mnt/ssd/kernel-src/b12-other-build}
 mkdir -p "$B"
 LOG=${LOG:-$B/build-$(date +%Y%m%d).log}
 exec > >(tee "$LOG") 2>&1
-echo "=== $(date '+%F %T') b12_other sub1+sub2 build"
+echo "=== $(date '+%F %T') b12_other sub1+sub2+sub3 build"
 OUT=${OUT:-/mnt/ssd/kernel-src/out}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 MKM=${MKM:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_modules}
@@ -41,7 +45,10 @@ export B12=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 XOS=$SRC/Xiaomi_Kernel_OpenSource
-ALL="libarc4 binder_prio mi_wmark i2c_mt65xx mediatek_cpufreq_hw emi emi_mpu haptic fshaptic_o"
+MD_MC=$SRC/mcDrvModule/MTK_kernel_device_modules
+MD_MT=$SRC/mitee/MTK_kernel_device_modules
+SRC_MAL=$SRC/mi_memory/MiCode_malachite
+ALL="libarc4 binder_prio mi_wmark i2c_mt65xx mediatek_cpufreq_hw emi emi_mpu haptic fshaptic_o mcDrvModule mitee mi_memory"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -54,12 +61,16 @@ module_dir() { case $1 in
   emi_mpu) echo "emi_mpu/MTK_kernel_device_modules/drivers/memory/mediatek/emi_legacy/emi_legacy_v2" ;;
   haptic) echo "haptic/MTK_kernel_device_modules/drivers/input/haptic_86224" ;;
   fshaptic_o) echo "fshaptic_o/MTK_kernel_device_modules/drivers/input/fs3xxx_haptic_31" ;;
+  mcDrvModule) echo "mcDrvModule/MTK_kernel_device_modules/drivers/tee/gud/700/MobiCoreDriver" ;;
+  mitee) echo "mitee/MTK_kernel_device_modules/drivers/tee/mitee" ;;
+  mi_memory) echo "mi_memory/MiCode_malachite/drivers/misc/xiaomi/mi_memory" ;;
 esac; }
 
 stock_dir() { case $1 in
   libarc4|binder_prio|mi_wmark) echo "$STOCK_DLKM" ;;
   i2c_mt65xx|mediatek_cpufreq_hw) echo "$STOCK_RAMDISK" ;;
   emi|emi_mpu|haptic|fshaptic_o) echo "$STOCK_RAMDISK" ;;
+  mcDrvModule|mitee|mi_memory) echo "$STOCK_RAMDISK" ;;
 esac; }
 
 prepare() {
@@ -94,6 +105,21 @@ prepare() {
   d=$B/mods/$(module_dir fshaptic_o); mkdir -p "$d"
   cp "$MD/drivers/input/fs3xxx_haptic_31/"{fshaptic.c,fshaptic3001.c,fshaptic.h,fshaptic3001.h,fshaptic3001_reg.h} "$d/"
 
+  d=$B/mods/$(module_dir mcDrvModule); mkdir -p "$d/mci" "$d/public/GP"
+  cp "$MD_MC/drivers/tee/gud/700/MobiCoreDriver/"*.c "$MD_MC/drivers/tee/gud/700/MobiCoreDriver/"*.h "$d/"
+  cp "$MD_MC/drivers/tee/gud/700/MobiCoreDriver/mci/"*.h "$d/mci/"
+  cp "$MD_MC/drivers/tee/gud/700/MobiCoreDriver/public/"*.h "$d/public/"
+  cp "$MD_MC/drivers/tee/gud/700/MobiCoreDriver/public/GP/"*.h "$d/public/GP/"
+
+  d=$B/mods/$(module_dir mitee); mkdir -p "$d/src/tee" "$d/include/tee"
+  cp "$MD_MT/drivers/tee/mitee/src/"*.c "$d/src/"
+  cp "$MD_MT/drivers/tee/mitee/src/tee/"*.c "$d/src/tee/"
+  cp "$MD_MT/drivers/tee/mitee/include/"*.h "$d/include/"
+  cp "$MD_MT/drivers/tee/mitee/include/tee/"*.h "$d/include/tee/"
+
+  d=$B/mods/$(module_dir mi_memory); mkdir -p "$d"
+  cp "$SRC_MAL/drivers/misc/xiaomi/mi_memory/"{mi_memory_sysfs.c,mi_memory_sysfs.h,dram_info.c,dram_info.h,ufs_info.c,ufs_info.h} "$d/"
+
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -113,7 +139,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [libarc4]=libarc4 [binder_prio]=binder_prio [mi_wmark]=mi_wmark [i2c_mt65xx]=i2c-mt65xx [mediatek_cpufreq_hw]=mediatek-cpufreq-hw [emi]=emi [emi_mpu]=emi-mpu [haptic]=haptic [fshaptic_o]=fshaptic_o )
+declare -A KO=( [libarc4]=libarc4 [binder_prio]=binder_prio [mi_wmark]=mi_wmark [i2c_mt65xx]=i2c-mt65xx [mediatek_cpufreq_hw]=mediatek-cpufreq-hw [emi]=emi [emi_mpu]=emi-mpu [haptic]=haptic [fshaptic_o]=fshaptic_o [mcDrvModule]=mcDrvModule [mitee]=mitee [mi_memory]=mi_memory )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

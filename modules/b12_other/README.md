@@ -1,4 +1,4 @@
-# b12_other — волна B12 (группа other): подпачки 1–2 (9 из 12 модулей)
+# b12_other — волна B12 (группа other): подпачки 1–3 (12 из 12 модулей)
 
 Новая волна для batch B12 (группа `other`, 12 модулей). Каталог отдельный от старой
 волны camera/platform/display: `modules/b12` занят ею и не тронут, новая волна —
@@ -14,13 +14,22 @@
 `emi_mpu` (`emi-mpu.ko`, dep `aee_aed`), `haptic` (`haptic.ko`, сток dep `miev`),
 `fshaptic_o` (`fshaptic_o.ko`, сток dep `miev`).
 
-**Статус: подпачки 1–2 из 3 (9 из 12) собраны и сверены — 7/9 OK, 2 RISK (`BUILD_OK`,
-`ИТОГ: 7/9 OK`), `.ko` разложены в дереве (`vendor_dlkm` 3, `vendor_ramdisk` 6).
-Подпачка 1 — 5/5 OK. Подпачка 2: `emi` OK, `emi_mpu` OK, `haptic`/`fshaptic_o` —
-RISK только из-за отсутствующей в открытых исходниках miev-инструментации
-(`cdev_tevent_*`, `depends` `miev`), функциональной разницы в драйвере нет; на
-подтверждение ревьюера. Ожидают подпачка 3 (3 модуля: `mcDrvModule`, `mitee`,
-`mi_memory`) и сборка волнового образа; на телефон не шито, коммитов нет.**
+**Состав подпачки 3 (3 модуля, все vendor_ramdisk):** `mcDrvModule`
+(`mcDrvModule.ko`, dep —), `mitee` (`mitee.ko`, dep —), `mi_memory` (`mi_memory.ko`,
+dep `ufs-mediatek-mod`).
+
+**Статус: 12/12 модулей собраны, сверены и разложены в дереве** (`BUILD_OK`,
+`ИТОГ: 9/12 OK`; 9 OK + 3 RISK: `haptic`, `fshaptic_o`, `mi_memory`). `vendor_dlkm`
+3 (`libarc4`, `binder_prio`, `mi_wmark`), `vendor_ramdisk` 9 (`i2c-mt65xx`,
+`mediatek-cpufreq-hw`, `emi`, `emi-mpu`, `haptic`, `fshaptic_o`, `mcDrvModule`,
+`mitee`, `mi_memory`). Подпачка 1 — 5/5 OK. Подпачка 2: `emi` OK, `emi_mpu` OK,
+`haptic`/`fshaptic_o` — RISK из-за отсутствующей в открытых исходниках
+miev-инструментации (`cdev_tevent_*`, `depends` `miev`), функциональной разницы в
+драйвере нет; на подтверждение ревьюера. Подпачка 3: `mcDrvModule` OK, `mitee` OK,
+`mi_memory` — RISK (исходник 5.10 из MiCode malachite-u-oss; в стоке 305 есть
+vendor-специфичные xbstor/ymtc HR-функции, которых нет в 5.10-доноре; на
+подтверждение ревьюера). **Ожидает сборки волнового образа**; 3 RISK на
+подтверждение ревьюера; на телефон не шито, коммитов нет.
 
 ## Состав (подпачка 1)
 
@@ -119,12 +128,75 @@ RISK только из-за отсутствующей в открытых ис�
   `src/.../drivers/memory/mediatek/` (путь донора), в стенд копируется рядом с
   `mtk-emi-mpu.c`.
 
+## Подпачка 3 (3 модуля vendor_ramdisk) — собрана и сверена (2 OK, 1 RISK)
+
+Подробный маппинг, флаги, порты и риски — `/mnt/ssd/kernel-src/b12-other-build/prep-sub3.md`.
+
+| Модуль | Раздел | stripped .ko | размер (сток) | sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) | вердикт |
+|---|---|---|---|---|---|---|
+| `mcDrvModule` | vendor_ramdisk | `mcDrvModule.ko` | 327400 (330392) | `e6ff7677c99b9dc7aa9cd8c511fb2f19b324bb26c1b29eccce05bbcd894acffd` | 129/129, 271/272 real-diff 0 (1 только в стоке `log_eol`), 24/24, — | **OK** |
+| `mitee` | vendor_ramdisk | `mitee.ko` | 139432 (146320) | `bea1feb99a8c1c7e3833a4dacaf117a3c9cd8373728891a06f637069cca4e67b` | 110/110, 111/111 real-diff 0, 29/29, — | **OK** |
+| `mi_memory` | vendor_ramdisk | `mi_memory.ko` | 68992 (74344) | `a5c9e453dd92ca347709952b6fb035cf3fa485c1b01898727b3d5f73ba3059b6` | имп. 58/59 (crc-diff 0, missing 1 = `__fortify_panic`, extra 0), kCFI 24/28 real-diff 0 (only_stock 4), 3/3, `ufs-mediatek-mod` | **RISK** |
+
+- **`mcDrvModule` — OK**: 27 объектов, импорты 129/129 (CRC равны стоку), kCFI
+  271/272 real-diff 0 (1 функция только в стоке `log_eol`; плюс локальные
+  `dev_print_level`/`dump_hdr_versions`/`nq_dump_status`), экспорты 24/24, `depends —`.
+- **`mitee` — OK**: 11 объектов, импорты 110/110, kCFI 111/111 real-diff 0, экспорты
+  29/29, `depends —`; `patch_exports_to_stock.py` пропатчил 27 CRC (все экспорты
+  равны стоку).
+- **`mi_memory` — RISK (объяснённый, на подтверждение ревьюера).** Исходник только из
+  MiCode `malachite-u-oss` 5.10 (в tanzanite/emerald510 его нет); порты 6.12:
+  `class_create`, `mi_ufsctx.h`, `linux/unaligned.h`. Импорты 58/59: crc-diff 0,
+  missing 1 = `__fortify_panic` (fortify 5.10 vs 6.12), extra 0. kCFI 24/28 real-diff 0,
+  only_stock 4 = `scsi_xbstor_hr`, `scsi_ymtc_hr`, `ufs_get_xbstor_hr`, `ufs_get_ymtc_hr`
+  (в 305 добавлены vendor-специфичные xbstor/ymtc HR-функции, которых нет в
+  5.10-доноре), opcode_diff `ufs_get_toshiba_hr`. Экспорты 3/3
+  (`get_ufs_hba_data`, `get_ufs_id`, `init_ufs_info`; 2 CRC пропатчены), `depends`
+  `ufs-mediatek-mod` совпадает.
+
+| Модуль | Раздел | KO | сток (размер, sha256) | src_subtree | mk / объекты / флаги |
+|---|---|---|---|---|---|
+| `mcDrvModule` | vendor_ramdisk | `mcDrvModule.ko` | `stock-vramdisk/mcDrvModule.ko` (330392, `e2e7610c…`), depends —, эксп. 24, `import_ns=DMA_BUF`, alias `mcd`/`mobicore` | `drivers/tee/gud/700/MobiCoreDriver` (tanzanite; 28 `.c` + 48 `.h` + `mci/*`, `public/*`, `public/GP/*`) | `obj-m := mcDrvModule.o`; 27 объектов (`admin … raite_fe`, `ffa_dummy.o`); `-DNDEBUG -Wno-declaration-after-statement -DMTK_ADAPTED`; `-I$(src)`; `-I$(DMP)/drivers/misc/mediatek/trusted_mem` |
+| `mitee` | vendor_ramdisk | `mitee.ko` | `stock-vramdisk/mitee.ko` (146320, `67bdda87…`), depends —, эксп. 28, `import_ns=VFS_internal_…` | `drivers/tee/mitee` (`src/*.c`, `src/tee/*.c`, `include/*.h`, `include/tee/*.h`) | `obj-m := mitee.o`; 11 уникальных объектов (дубль `bench.o` в донорском Makefile убран); `-I$(src)/include -I$(src)/include/tee`; `-DCONFIG_OPTEE_SHM_NUM_PRIV_PAGES=1` |
+| `mi_memory` | vendor_ramdisk | `mi_memory.ko` | `stock-vramdisk/mi_memory.ko` (74344, `be107d96…`), depends `ufs-mediatek-mod`, эксп. 3 (`get_ufs_hba_data`, `get_ufs_id`, `init_ufs_info`) | `MiCode_malachite/drivers/misc/xiaomi/mi_memory` (`mi_memory_sysfs.{c,h}`, `dram_info.{c,h}`, `ufs_info.{c,h}`) | `obj-m := mi_memory.o`; `mi_memory-y := mi_memory_sysfs.o dram_info.o ufs_info.o`; `-I$(src)`; `-I$(DMP)/drivers/ufs/mi_ufs/{core,include}`; `-DCONFIG_MI_MEMORY_SYSFS=1` |
+
+- **`mcDrvModule`** — tanzanite `gud/700/MobiCoreDriver`; донорский Makefile объявляет
+  ещё `mcDrvModule-ffa.o` (`ffa.c`), но сток собран с `ffa_dummy.o` (нет arm_ffa-импортов,
+  есть строки `dummy`/`ffa_module_probe`), поэтому собран вариант `ffa_dummy.o`; `ffa.c`
+  в снимке есть, но в объекты не входит (нужен `ffa_v11/arm_ffa.h`).
+  `CONFIG_ARM_FFA_TRANSPORT=1` из mgk_defs включает `MC_FFA_FASTCALL`, реальные FFA-вызовы
+  подменены `ffa_dummy.o`; `CONFIG_ION` не задан, `CONFIG_DMA_SHARED_BUFFER=y` из
+  out/.config; VLX/RAITE/Xen-ветки выключены.
+- **`mitee`** — 11 объектов (в донорском Makefile `bench.o` дважды); `CONFIG_TEE=1` из
+  mgk_defs; `CONFIG_MITEE_SUPPORT` задан через `obj-m` явно;
+  `CONFIG_OPTEE_SHM_NUM_PRIV_PAGES=1` — Kconfig default (в `core.c` используется как
+  число); `CONFIG_OPTEE_BENCHMARK` не задан; `class_create("tee")` уже 6.12-вида.
+- **`mi_memory`** — исходников в tanzanite/emerald510 нет; файлы взяты из кеша
+  предыдущего worker `/tmp/opencode/mi_memory-malachite/`
+  (`MiCode/MTK_kernel_device_modules`, ветка `malachite-u-oss`, по ТЗ commit `36e0d92`;
+  сети нет, sha коммита в `list.json` не записан). В снимок вошли только объекты
+  sysfs-ветки (сток экспортирует `get_ufs_hba_data`/`get_ufs_id`/`init_ufs_info`).
+  Порты 5.10 → 6.12: `class_create(THIS_MODULE, MI_MEMORY_CLASS)` →
+  `class_create(MI_MEMORY_CLASS)` (`mi_memory_sysfs.c:80`), `#include "ufsctx.h"` →
+  `"mi_ufsctx.h"` (`mi_memory_sysfs.c:14`, `ufs_info.c:14`, заголовок tanzanite
+  `drivers/ufs/mi_ufs/core/mi_ufsctx.h` вместо донорского `drivers/ufs/xiaomi/core`);
+  `ufshcd-priv.h` и `<ufs/ufshcd.h>` остаются из ядра 6.12 (`ufshcd_rpm_get_sync` есть,
+  поля `struct ufs_hba` до `.cld` совпадают с `mi_ufshcd.h`).
+- **Итог сборки подпачки 3** (лог `build-20261226.log`, `BUILD_OK`, `ИТОГ: 9/12 OK`):
+  `mcDrvModule` OK (129/129, kCFI 271/272 real-diff 0, эксп. 24/24, `depends —`,
+  27 объектов), `mitee` OK (110/110, 111/111, эксп. 29/29, `depends —`, 11 объектов,
+  27 CRC patched), `mi_memory` RISK (см. выше — vendor-специфичные xbstor/ymtc HR в
+  стоке 305, `__fortify_panic` 5.10 vs 6.12; `depends ufs-mediatek-mod` совпадает).
+  Все 3 `.ko` разложены в `vendor_ramdisk/` (идентичны `stripped/`). Заглушки не
+  выдумывались, RISK вынесен на ревьюера.
+
 ## Файлы, mk и флаги
 
-- `build.sh` — 9 модулей подпачек 1–2 (`ALL`), `B=/mnt/ssd/kernel-src/b12-other-build`,
-  лог `build-$(date +%Y%m%d).log`, strip в `stripped/`, `patch_exports_to_stock.py`
-  (`modules/tools`) + `patch_depends_to_stock.py`, `verify_mod.py` + таблица,
-  «ИТОГ: N/N OK», `BUILD_OK`; `export B12=$HERE`, `MTK_PLATFORM=mt6789`.
+- `build.sh` — 12 модулей подпачек 1–3 (`ALL`), `B=/mnt/ssd/kernel-src/b12-other-build`,
+  `SRC_MAL=$SRC/MiCode_malachite`, лог `build-$(date +%Y%m%d).log`, strip в `stripped/`,
+  `patch_exports_to_stock.py` (`modules/tools`) + `patch_depends_to_stock.py`,
+  `verify_mod.py` + таблица, «ИТОГ: N/N OK», `BUILD_OK`; `export B12=$HERE`,
+  `MTK_PLATFORM=mt6789`.
 - `common.mk` — копия из `b11_core` с `include $(B12)/mgk_defs.mk`.
 - `mgk_defs.mk` — копия `b11_core` (конфиг 2.27).
 - `patch_depends_to_stock.py` — копия `b11_core`.
@@ -165,11 +237,22 @@ RISK только из-за отсутствующей в открытых ис�
   - **`fshaptic_o`** — `fshaptic_o-y := fshaptic.o fshaptic3001.o`; `-I$(src)`;
     CONFIG-веток нет; расхождение — версия v1.0.67 против стока v1.0.64 и 5 импортов
     `cdev_tevent_*`/depends `miev` (см. риски).
-- `src/...` — снимки tanzanite 6.12 подпачки 2: `MTK_kernel_device_modules/drivers/
+  - **`mcDrvModule`** — см. подпачку 3: 27 объектов, `-DNDEBUG -Wno-declaration-after-statement
+    -DMTK_ADAPTED`, `-I$(src)`, `-I$(DMP)/drivers/misc/mediatek/trusted_mem`.
+  - **`mitee`** — см. подпачку 3: 11 объектов, `-I$(src)/include -I$(src)/include/tee`,
+    `-DCONFIG_OPTEE_SHM_NUM_PRIV_PAGES=1`.
+  - **`mi_memory`** — см. подпачку 3: `mi_memory-y := mi_memory_sysfs.o dram_info.o
+    ufs_info.o`, `-I$(src)`, `-I$(DMP)/drivers/ufs/mi_ufs/{core,include}`,
+    `-DCONFIG_MI_MEMORY_SYSFS=1`; порты `class_create` и `mi_ufsctx.h`.
+- `src/...` — снимки tanzanite 6.12 подпачек 2–3: `MTK_kernel_device_modules/drivers/
   memory/mediatek/emi_legacy/emi_legacy_v2/{emi-cen.c,emi-isu.c,emi-dbg.c,mtk-emi-mpu.c}`,
   `drivers/memory/mediatek/emi_mpu.h`, `drivers/input/haptic_86224/{aw_haptic.c,
   aw8622x.c,aw8624.c,*\.h}`, `drivers/input/fs3xxx_haptic_31/{fshaptic.c,
-  fshaptic3001.c,*\.h}`.
+  fshaptic3001.c,*\.h}`, `drivers/tee/gud/700/MobiCoreDriver/{*.c,*.h,mci/*,public/*,
+  public/GP/*}` (28 `.c` + 48 `.h`), `drivers/tee/mitee/{src/*.c,src/tee/*.c,include/*.h,
+  include/tee/*.h}`, `MiCode_malachite/drivers/misc/xiaomi/mi_memory/{mi_memory_sysfs.c,
+  mi_memory_sysfs.h,dram_info.c,dram_info.h,ufs_info.c,ufs_info.h}`; `.o/.cmd/.ko` нет,
+  Makefile/Kconfig/BUILD не копировались.
 
 ## Грабли и риски
 
@@ -193,6 +276,11 @@ RISK только из-за отсутствующей в открытых ис�
   1 opcode-only (`dma_map_single_attrs`, real-diff 0).
 - **`mediatek_cpufreq_hw`** — имя модуля с дефисом; kCFI 24/25: 1 функция только в стоке
   (`ioremap_fdvfs_reg`), real-diff 0.
+- **`mi_memory`** — исходник из MiCode `malachite-u-oss` 5.10 (в tanzanite/emerald510
+  нет), порты 6.12: `class_create`, `mi_ufsctx.h`, `linux/unaligned.h`; RISK: missing
+  `__fortify_panic` (fortify 5.10 vs 6.12), only_stock `scsi_xbstor_hr`/`scsi_ymtc_hr`/
+  `ufs_get_xbstor_hr`/`ufs_get_ymtc_hr` (vendor-специфичные HR из 305), opcode_diff
+  `ufs_get_toshiba_hr`.
 - **`status.tsv`** в дереве `emerald-kernel` не найден — не изменялся.
 - Каталог `modules/b12` занят старой волной camera/platform/display — не трогать,
   новая волна живёт в `modules/b12_other`.
@@ -200,10 +288,9 @@ RISK только из-за отсутствующей в открытых ис�
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b12-other-build/` (`mods/`, `stripped/`, `verify/*.json`),
-лог `build-20261226.log` (запись `=== 2026-12-26 14:35:22 b12_other sub1+sub2 build`,
-`BUILD_OK`, `ИТОГ: 7/9 OK`; 9 модулей и 9 json). Запуск в защищённом юните
-`emerald-kernel-mod`
-(`OOMScoreAdjust=800`, `MemoryHigh=11G`):
+лог `build-20261226.log` (запись `=== 2026-12-26 14:52:52 b12_other sub1+sub2+sub3 build`,
+`BUILD_OK`, `ИТОГ: 9/12 OK`; 12 модулей и 12 json). Запуск в защищённом юните
+`emerald-kernel-mod` (`OOMScoreAdjust=800`, `MemoryHigh=11G`):
 
 ```
 systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -211,15 +298,15 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
   bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b12_other/build.sh
 ```
 
-`verify_mod.py` — 7/9 OK, 2 RISK (`haptic`, `fshaptic_o`); json — `verify/*.json`.
-Подготовка, маппинг и обоснование флагов — `prep-sub1.md` и `prep-sub2.md` в стенде.
+`verify_mod.py` — 9/12 OK, 3 RISK (`haptic`, `fshaptic_o`, `mi_memory`); json —
+`verify/*.json` (12 файлов). Подготовка, маппинг и обоснование флагов — `prep-sub1.md`,
+`prep-sub2.md` и `prep-sub3.md` в стенде. Все 12 `.ko` разложены в дереве:
+`vendor_dlkm/{libarc4,binder_prio,mi_wmark}.ko`, `vendor_ramdisk/{i2c-mt65xx,
+mediatek-cpufreq-hw,emi,emi-mpu,haptic,fshaptic_o,mcDrvModule,mitee,mi_memory}.ko`
+(идентичны `stripped/`, sha сверены).
 
 ## Следующий шаг
 
-1. Подпачка 3 (3 модуля волны B12): `mcDrvModule`, `mitee`, `mi_memory` — подготовка
-   (src + mk + build.sh + prep-sub3.md), затем сборка в защищённом юните
-   (`emerald-kernel-mod`, `MemoryHigh=11G`, `OOMScoreAdjust=800`), цель — 12/12.
-2. `haptic`/`fshaptic_o` RISK (`cdev_tevent_*`, `depends` `miev`) — на подтверждение
-   ревьюера: принять расхождение miev-инструментации или искать emerald-вариант с
-   miev/гип-интеграцией.
-3. Сборка волнового образа и прошивка/проверка на телефоне.
+1. 3 RISK (`haptic`/`fshaptic_o` — `cdev_tevent_*`/`depends miev`; `mi_memory` —
+   xbstor/ymtc HR и `__fortify_panic`) на подтверждение ревьюера.
+2. Сборка волнового образа (12 модулей) и прошивка/проверка на телефоне.
