@@ -2,6 +2,10 @@
 # B13 sub-batch 1 (5 modules):
 #   mt6375 (mfd), mt6397 (mfd), mt63xx_debug (mfd),
 #   mtk_heap_debug (dma-buf heaps), mtk_jpeg (media/platform/mtk-jpeg).
+# B13 sub-batch 2 (5 modules):
+#   mtk_cqdma (dma/mediatek), mtk_dramc (memory/mediatek),
+#   mtk_dvfsrc_devfreq (devfreq), mtk_kpd (input/keyboard),
+#   mtk_mbox_mailbox (mailbox).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -12,10 +16,15 @@
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b13-build):
 #   vendor_ramdisk: mt6375 (mt6375.ko, dep —), mt6397 (mt6397.ko, dep —),
-#                   mt63xx_debug (mt63xx-debug.ko, dep —)
+#                   mt63xx_debug (mt63xx-debug.ko, dep —),
+#                   mtk_dramc (mtk_dramc.ko, dep —),
+#                   mtk_dvfsrc_devfreq (mtk-dvfsrc-devfreq.ko, dep mtk-dvfsrc),
+#                   mtk_kpd (mtk-kpd.ko, dep —),
+#                   mtk_mbox_mailbox (mtk-mbox-mailbox.ko, dep —)
 #   vendor_dlkm:    mtk_heap_debug (mtk_heap_debug.ko,
 #                   dep system_heap,mtk_sec_heap,mrdump,monitor_hang),
-#                   mtk_jpeg (mtk_jpeg.ko, dep mtk-icc-core,mtk-smi)
+#                   mtk_jpeg (mtk_jpeg.ko, dep mtk-icc-core,mtk-smi),
+#                   mtk_cqdma (mtk-cqdma.ko, dep —)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -36,7 +45,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B13=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg"
+ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg mtk_cqdma mtk_dramc mtk_dvfsrc_devfreq mtk_kpd mtk_mbox_mailbox"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -45,11 +54,16 @@ module_dir() { case $1 in
   mt63xx_debug) echo "mt63xx_debug/MTK_kernel_device_modules/drivers/mfd" ;;
   mtk_heap_debug) echo "mtk_heap_debug/MTK_kernel_device_modules/drivers/dma-buf/heaps" ;;
   mtk_jpeg) echo "mtk_jpeg/MTK_kernel_device_modules/drivers/media/platform/mtk-jpeg" ;;
+  mtk_cqdma) echo "mtk_cqdma/MTK_kernel_device_modules/drivers/dma/mediatek" ;;
+  mtk_dramc) echo "mtk_dramc/MTK_kernel_device_modules/drivers/memory/mediatek" ;;
+  mtk_dvfsrc_devfreq) echo "mtk_dvfsrc_devfreq/MTK_kernel_device_modules/drivers/devfreq" ;;
+  mtk_kpd) echo "mtk_kpd/MTK_kernel_device_modules/drivers/input/keyboard" ;;
+  mtk_mbox_mailbox) echo "mtk_mbox_mailbox/MTK_kernel_device_modules/drivers/mailbox" ;;
 esac; }
 
 stock_dir() { case $1 in
-  mt6375|mt6397|mt63xx_debug) echo "$STOCK_RAMDISK" ;;
-  mtk_heap_debug|mtk_jpeg) echo "$STOCK_DLKM" ;;
+  mt6375|mt6397|mt63xx_debug|mtk_dramc|mtk_dvfsrc_devfreq|mtk_kpd|mtk_mbox_mailbox) echo "$STOCK_RAMDISK" ;;
+  mtk_heap_debug|mtk_jpeg|mtk_cqdma) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -71,6 +85,21 @@ prepare() {
   d=$B/mods/$(module_dir mtk_jpeg); mkdir -p "$d"
   cp "$MD/drivers/media/platform/mtk-jpeg/"*.c "$MD/drivers/media/platform/mtk-jpeg/"*.h "$d/"
 
+  d=$B/mods/$(module_dir mtk_cqdma); mkdir -p "$d"
+  cp "$MD/drivers/dma/mediatek/mtk-cqdma.c" "$d/"
+
+  d=$B/mods/$(module_dir mtk_dramc); mkdir -p "$d"
+  cp "$MD/drivers/memory/mediatek/"{dramc.c,dramc_bin.c} "$d/"
+
+  d=$B/mods/$(module_dir mtk_dvfsrc_devfreq); mkdir -p "$d"
+  cp "$MD/drivers/devfreq/mtk-dvfsrc-devfreq.c" "$d/"
+
+  d=$B/mods/$(module_dir mtk_kpd); mkdir -p "$d"
+  cp "$MD/drivers/input/keyboard/mtk-kpd.c" "$d/"
+
+  d=$B/mods/$(module_dir mtk_mbox_mailbox); mkdir -p "$d"
+  cp "$MD/drivers/mailbox/mtk-mbox-mailbox.c" "$d/"
+
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -90,7 +119,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mt6375]=mt6375 [mt6397]=mt6397 [mt63xx_debug]=mt63xx-debug [mtk_heap_debug]=mtk_heap_debug [mtk_jpeg]=mtk_jpeg )
+declare -A KO=( [mt6375]=mt6375 [mt6397]=mt6397 [mt63xx_debug]=mt63xx-debug [mtk_heap_debug]=mtk_heap_debug [mtk_jpeg]=mtk_jpeg [mtk_cqdma]=mtk-cqdma [mtk_dramc]=mtk_dramc [mtk_dvfsrc_devfreq]=mtk-dvfsrc-devfreq [mtk_kpd]=mtk-kpd [mtk_mbox_mailbox]=mtk-mbox-mailbox )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
