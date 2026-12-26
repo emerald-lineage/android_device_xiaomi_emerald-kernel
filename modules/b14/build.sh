@@ -8,8 +8,11 @@
 #   mtk_vcodec_sys_api (media/platform/mtk-vcodec, vendor_dlkm),
 #   perf_common_v (MTK_kernel_modules/perf_common_cus, vendor_dlkm),
 #   mtk_vcu (media/platform/mtk-vcu, vendor_dlkm).
-# Default (no args) builds sub-batch 2 only; sub-batch 1 modules stay
-# available when passed as arguments (all 10 mk files/sources are prepared).
+# B14 sub-batch 3 (2 modules, other):
+#   mtk_vcodec_dec (media/platform/mtk-vcodec, vendor_dlkm),
+#   mtk_vcodec_enc (media/platform/mtk-vcodec, vendor_dlkm).
+# Default (no args) builds sub-batch 3 only; the other 10 modules stay
+# available when passed as arguments (all 12 mk files/sources are prepared).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -27,7 +30,14 @@
 #   perf_common_v (perf_common_v.ko, vendor_dlkm, dep mtk_perf_common)
 #   mtk_vcu (mtk-vcu.ko, vendor_dlkm,
 #     dep aee_aed,mtk-vcodec-common,mtk-cmdq-drv-ext,cmdq-sec-drv,iommu_gz,mtk_sec_heap)
-# Sub-batch 1 (pass names as args):
+# Sub-batch 3:
+#   mtk_vcodec_dec (mtk-vcodec-dec.ko, vendor_dlkm,
+#     dep mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk-smi-dbg,
+#     iommu_debug,mtk_slbc,thermal_interface,mtk-icc-core)
+#   mtk_vcodec_enc (mtk-vcodec-enc.ko, vendor_dlkm,
+#     dep mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk_slbc,
+#     mtk-smi,mtk-smi-dbg,iommu_debug,thermal_interface,mtk-icc-core)
+# Sub-batches 1-2 (pass names as args):
 #   mtk_wdt (mtk_wdt.ko, vendor_ramdisk, dep —)
 #   nvmem_mt635x_efuse (nvmem-mt635x-efuse.ko, modinfo name nvmem_mt635x_efuse, dep —)
 #   nvmem_mtk_devinfo (nvmem_mtk-devinfo.ko, modinfo name nvmem_mtk_devinfo, dep —)
@@ -54,8 +64,8 @@ export B14=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 MKMSRC=$SRC/MTK_kernel_modules
-ALL="mtk_smi mtk_vcodec_common mtk_vcodec_sys_api perf_common_v mtk_vcu"
-OLD_ALL="mtk_wdt nvmem_mt635x_efuse nvmem_mtk_devinfo phy_mtk_tphy mtk_uart_apdma"
+ALL="mtk_vcodec_dec mtk_vcodec_enc"
+OLD_ALL="mtk_smi mtk_vcodec_common mtk_vcodec_sys_api perf_common_v mtk_vcu mtk_wdt nvmem_mt635x_efuse nvmem_mtk_devinfo phy_mtk_tphy mtk_uart_apdma"
 MK_ALL="$ALL $OLD_ALL"
 MODS=${@:-$ALL}
 
@@ -68,6 +78,8 @@ module_dir() { case $1 in
   mtk_smi) echo "mtk_smi/MTK_kernel_device_modules/drivers/memory" ;;
   mtk_vcodec_common) echo "mtk_vcodec_common/MTK_kernel_device_modules/drivers/media/platform/mtk-vcodec" ;;
   mtk_vcodec_sys_api) echo "mtk_vcodec_sys_api/MTK_kernel_device_modules/drivers/media/platform/mtk-vcodec" ;;
+  mtk_vcodec_dec) echo "mtk_vcodec_dec/MTK_kernel_device_modules/drivers/media/platform/mtk-vcodec" ;;
+  mtk_vcodec_enc) echo "mtk_vcodec_enc/MTK_kernel_device_modules/drivers/media/platform/mtk-vcodec" ;;
   perf_common_v) echo "perf_common_v/MTK_kernel_modules/perf_common_cus" ;;
   mtk_vcu) echo "mtk_vcu/MTK_kernel_device_modules/drivers/media/platform/mtk-vcu" ;;
 esac; }
@@ -75,7 +87,7 @@ esac; }
 stock_dir() { case $1 in
   mtk_wdt|nvmem_mt635x_efuse|nvmem_mtk_devinfo|phy_mtk_tphy|mtk_uart_apdma) echo "$STOCK_RAMDISK" ;;
   mtk_smi) echo "$STOCK_RAMDISK" ;;
-  mtk_vcodec_common|mtk_vcodec_sys_api|perf_common_v|mtk_vcu) echo "$STOCK_DLKM" ;;
+  mtk_vcodec_common|mtk_vcodec_sys_api|mtk_vcodec_dec|mtk_vcodec_enc|perf_common_v|mtk_vcu) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -107,6 +119,18 @@ prepare() {
   d=$B/mods/$(module_dir mtk_vcodec_sys_api); mkdir -p "$d"
   cp "$MD/drivers/media/platform/mtk-vcodec/"{mtk_vcodec_sys_api.c,mtk_vcodec_sys_api.h,mtk_vcodec_util_api.h} "$d/"
 
+  d=$B/mods/$(module_dir mtk_vcodec_dec); mkdir -p "$d/vdec" "$d/vdvfs_vqos"
+  cp "$MD/drivers/media/platform/mtk-vcodec/"{mtk_vcodec_dec_drv.c,mtk_vcodec_dec.c,mtk_vcodec_dec_pm.c,mtk_vcodec_dec_slc.c,vdec_drv_if.c} "$d/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/vdec/"{vdec_common_if.c,vdec_vcu_if.c} "$d/vdec/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/vdvfs_vqos/"{mtk_vcodec_dec_pm_plat.c,vcodec_dvfs.c} "$d/vdvfs_vqos/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/"*.h "$d/"
+
+  d=$B/mods/$(module_dir mtk_vcodec_enc); mkdir -p "$d/venc" "$d/vdvfs_vqos"
+  cp "$MD/drivers/media/platform/mtk-vcodec/"{mtk_vcodec_enc_drv.c,mtk_vcodec_enc.c,mtk_vcodec_enc_pm.c,venc_drv_if.c} "$d/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/venc/"{venc_common_if.c,venc_vcu_if.c} "$d/venc/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/vdvfs_vqos/"{mtk_vcodec_enc_pm_plat.c,vcodec_dvfs.c} "$d/vdvfs_vqos/"
+  cp "$MD/drivers/media/platform/mtk-vcodec/"*.h "$d/"
+
   d=$B/mods/$(module_dir mtk_vcu); mkdir -p "$d"
   cp "$MD/drivers/media/platform/mtk-vcu/"{mtk_vcu.c,mtk_vcodec_mem.c,mtk_vcu.h,mtk_vcodec_mem.h} "$d/"
 
@@ -135,7 +159,7 @@ for m in $MODS; do build_one "$m"; done
 # Rewrite modinfo 'depends' to the stock module's string even when the length differs
 # not needed for B14 sub-batch 1: none of the 5 modules has an unmatched depends token.
 
-declare -A KO=( [mtk_wdt]=mtk_wdt [nvmem_mt635x_efuse]=nvmem-mt635x-efuse [nvmem_mtk_devinfo]=nvmem_mtk-devinfo [phy_mtk_tphy]=phy-mtk-tphy [mtk_uart_apdma]=mtk-uart-apdma [mtk_smi]=mtk-smi [mtk_vcodec_common]=mtk-vcodec-common [mtk_vcodec_sys_api]=mtk-vcodec-sys-api [perf_common_v]=perf_common_v [mtk_vcu]=mtk-vcu )
+declare -A KO=( [mtk_wdt]=mtk_wdt [nvmem_mt635x_efuse]=nvmem-mt635x-efuse [nvmem_mtk_devinfo]=nvmem_mtk-devinfo [phy_mtk_tphy]=phy-mtk-tphy [mtk_uart_apdma]=mtk-uart-apdma [mtk_smi]=mtk-smi [mtk_vcodec_common]=mtk-vcodec-common [mtk_vcodec_sys_api]=mtk-vcodec-sys-api [mtk_vcodec_dec]=mtk-vcodec-dec [mtk_vcodec_enc]=mtk-vcodec-enc [perf_common_v]=perf_common_v [mtk_vcu]=mtk-vcu )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

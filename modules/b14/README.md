@@ -1,15 +1,18 @@
-# b14 — волна B14 (группа other), подпачки 1–2 из 3 (10/10 OK): собраны, сверены — не прошита
+# b14 — волна B14 (группа other), 3 подпачки (12/12 OK): собраны, сверены — не прошита
 
-Статус: **подпачки 1–2 — 10/10 OK (собраны/сверены), ещё не прошита и не
-проверена на телефоне.** Подпачка 1 (5/5 OK, аудит `commit` OK, штамп
-`64bf73fe7daf9728429473b8`), подпачка 2 (5/5 OK, пересборка 26.12.2026 16:07,
-`BUILD_OK`). Подпачка 3 запланирована (`mtk_vcodec_dec`, `mtk_vcodec_enc`).
-Модули подпачки 1 (все `vendor_ramdisk`): `mtk_wdt`, `nvmem_mt635x_efuse`,
-`nvmem_mtk_devinfo`, `phy_mtk_tphy`, `mtk_uart_apdma`. Модули подпачки 2:
-`mtk_smi` (`vendor_ramdisk`), `mtk_vcodec_common`, `mtk_vcodec_sys_api`,
-`perf_common_v`, `mtk_vcu` (`vendor_dlkm`). Подготовка — `prep-sub1.md`,
-`prep-sub2.md`, сборка/сверка — лог `build-20261226.log`; `.ko` подпачки 1
-сохранены в `sub1-ko/`, подпачки 2 — в `stripped/`.
+Статус: **B14 — 12/12 OK (собраны/сверены, 12 `verified` в `status.tsv`), ещё
+не прошита и не проверена на телефоне; готово к тестовому образу/прошивке.**
+Подпачка 1 (5/5 OK, аудит `commit` OK, штамп `64bf73fe7daf9728429473b8`),
+подпачка 2 (5/5 OK, пересборка 26.12.2026 16:07, `BUILD_OK`), подпачка 3
+(2/2 OK, сборка 26.12.2026 16:18, `BUILD_OK`). Модули подпачки 1 (все
+`vendor_ramdisk`): `mtk_wdt`, `nvmem_mt635x_efuse`, `nvmem_mtk_devinfo`,
+`phy_mtk_tphy`, `mtk_uart_apdma`. Модули подпачки 2: `mtk_smi`
+(`vendor_ramdisk`), `mtk_vcodec_common`, `mtk_vcodec_sys_api`, `perf_common_v`,
+`mtk_vcu` (`vendor_dlkm`). Модули подпачки 3: `mtk_vcodec_dec`,
+`mtk_vcodec_enc` (`vendor_dlkm`). Подготовка — `prep-sub1.md`, `prep-sub2.md`,
+`prep-sub3.md`, сборка/сверка — лог `build-20261226.log`; `.ko` сохранены в
+`sub1-ko/`, `sub2-ko/`, `sub3-ko/` (в `stripped/` сейчас только `.ko` подпачки
+3: `mtk-vcodec-dec.ko`, `mtk-vcodec-enc.ko`).
 Волна B14 (batch B14, 12 модулей, группа `other`): `mtk_smi`, `mtk_uart_apdma`,
 `mtk_vcodec_common`, `mtk_vcodec_dec`, `mtk_vcodec_enc`, `mtk_vcodec_sys_api`,
 `mtk_vcu`, `mtk_wdt`, `nvmem_mt635x_efuse`, `nvmem_mtk_devinfo`,
@@ -30,8 +33,9 @@ modinfo `name=nvmem_mt635x_efuse`, dep —), `nvmem_mtk_devinfo`
 - **Подпачка 2 (5 модулей, 5/5 OK, собрана 26.12.2026)** — `mtk_smi`
   (`vendor_ramdisk`), `mtk_vcodec_common`, `mtk_vcodec_sys_api`,
   `perf_common_v`, `mtk_vcu` (`vendor_dlkm`).
-- **Подпачка 3 (2 модуля, запланирована)** — `mtk_vcodec_dec`, `mtk_vcodec_enc`
-  (dlkm, большие).
+- **Подпачка 3 (2 модуля, 2/2 OK, собрана 26.12.2026 16:18)** — `mtk_vcodec_dec`
+  (`mtk-vcodec-dec.ko`), `mtk_vcodec_enc` (`mtk-vcodec-enc.ko`) — оба
+  `vendor_dlkm`, большие.
 
 ## Таблица verify (подпачка 1, 5/5 OK)
 
@@ -50,9 +54,9 @@ modinfo `name=nvmem_mt635x_efuse`, dep —), `nvmem_mtk_devinfo`
 `mtk_uart_apdma_end_record`, `mtk_uart_apdma_start_record`,
 `mtk_uart_get_apdma_rpt`, `mtk_uart_get_apdma_status`, `mtk_uart_rx_setting`,
 `mtk_uart_set_apdma_status`). `patch_depends_to_stock.py`: порядок совпал у всех
-5 (у `mtk_uart_apdma` — `irq-dbg`). Собранные `.ko` лежат в `stripped/` стенда (подпачка 1 также в `sub1-ko/`);
+5 (у `mtk_uart_apdma` — `irq-dbg`). Собранные `.ko` лежат в `sub1-ko/` стенда;
 в дереве `vendor_ramdisk/` пока стоковые файлы — раскладка и коммит после
-подпачек 2–3.
+подпачек 1–3.
 
 ## Таблица verify (подпачка 2, 5/5 OK)
 
@@ -74,10 +78,47 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
 `aee_aed,mtk-vcodec-common,mtk-cmdq-drv-ext,cmdq-sec-drv,iommu_gz,mtk_sec_heap`).
 `mtk-smi`, `mtk-vcodec-common`, `mtk-vcodec-sys-api`, `perf_common_v`,
 `mtk-vcu` — json в `verify/{mtk-smi,mtk-vcodec-common,mtk-vcodec-sys-api,perf_common_v,mtk-vcu}.json`.
-Собранные `.ko` подпачки 2 лежат в `stripped/` стенда (`mtk-smi.ko`,
+Собранные `.ko` подпачки 2 лежат в `sub2-ko/` стенда (`mtk-smi.ko`,
 `mtk-vcodec-common.ko`, `mtk-vcodec-sys-api.ko`, `perf_common_v.ko`,
 `mtk-vcu.ko`); в дереве `vendor_dlkm/` пока стоковые файлы — раскладка/коммит
 после подпачки 3. Подпачка 2 ещё не прошита и не проверена на телефоне.
+
+## Таблица verify (подпачка 3, 2/2 OK)
+
+| Модуль | Раздел | stripped .ko | размер (сток) | sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
+|---|---|---|---|---|---|
+| `mtk_vcodec_dec` | vendor_dlkm | `mtk-vcodec-dec.ko` | 499520 (500816) | `f738ec6e9421cb76e01cbf96ac024db35adcb8c2905b247f763c4f86ae5d7e6a` | OK: 242/242, 199/199 real-diff 0, 0/0, `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk-smi-dbg,iommu_debug,mtk_slbc,thermal_interface,mtk-icc-core` |
+| `mtk_vcodec_enc` | vendor_dlkm | `mtk-vcodec-enc.ko` | 475608 (477240) | `7fcbccc7a2e599ae14ba944d5da33e644c47440242aec5239cc0782f47b6c83b` | OK: 212/212, 177/177 real-diff 0, 0/0, `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk_slbc,mtk-smi,mtk-smi-dbg,iommu_debug,thermal_interface,mtk-icc-core` |
+
+**2/2 OK (итого B14 — 12/12 OK):** импорты 100 % (CRC равны стоку: dec 242/242,
+enc 212/212), kCFI real-diff 0 (199/199 и 177/177), экспорты 0/0, `depends` и
+modinfo совпадают со стоком. `patch_exports_to_stock.py`: 0 CRC у обоих (в
+стоке нет экспортов); `patch_depends_to_stock.py`: порядок совпал у обоих
+(`depends order ok`). `verify/{mtk-vcodec-dec,mtk-vcodec-enc}.json`; `.ko`
+лежат в `stripped/` и `sub3-ko/`. В дереве `vendor_dlkm/` пока стоковые файлы —
+раскладка/коммит после подпачки 3 (сейчас). Подпачка 3 ещё не прошита и не
+проверена на телефоне.
+
+## Состав и источники (подпачка 3)
+
+Источники — tanzanite 6.12, `src/MTK_kernel_device_modules/drivers/media/platform/
+mtk-vcodec/` (MTK-вариант; в `status.tsv` `source_path` ошибочно указывает
+`Xiaomi_Kernel_OpenSource/.../vcodec/{decoder,encoder}` — upstream-раскладка;
+`status.tsv` не правился): dec — `mtk_vcodec_dec.c`, `mtk_vcodec_dec_drv.c`,
+`mtk_vcodec_dec_pm.c`, `mtk_vcodec_dec_slc.c`, `vdec_drv_if.c`,
+`vdec/{vdec_common_if,vdec_vcu_if}.c`,
+`vdvfs_vqos/{mtk_vcodec_dec_pm_plat,vcodec_dvfs}.c`; enc —
+`mtk_vcodec_enc.c`, `mtk_vcodec_enc_drv.c`, `mtk_vcodec_enc_pm.c`,
+`venc_drv_if.c`, `venc/{venc_common_if,venc_vcu_if}.c`,
+`vdvfs_vqos/{mtk_vcodec_enc_pm_plat,vcodec_dvfs}.c` + flat `*.h` (уже в `src/`).
+Детали, обоснование флагов и аудит include — `prep-sub3.md`. `*_shipped`
+не требуются; `vcodec_dvfs.c` общий для dec/enc и собирается в каждом модуле
+независимо.
+
+| Модуль | Раздел | KO | сток | src_subtree | mk / объекты / флаги |
+|---|---|---|---|---|---|
+| `mtk_vcodec_dec` | vendor_dlkm | `mtk-vcodec-dec.ko` | `stock-dlkm/lib/modules/mtk-vcodec-dec.ko` (500816, `d13e30c6…`), имп. 241 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk-smi-dbg,iommu_debug,mtk_slbc,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (9 `.c` + подкаталоги `vdec/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-dec.o`; 9 объектов `mtk-vcodec-dec-y`; `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`; `-I$(src)` + `mtk-vcu`, `heaps`, `slbc`, `smi`, `iommu`, `trusted_mem`, `geniezone/public`, `arm-smmu-v3`, `mtk-interconnect`, `thermal/mediatek`, `vcp/rv_v2`, `vcp/include`, `sched`, `include/{linux/,}soc/mediatek`, mt-plat |
+| `mtk_vcodec_enc` | vendor_dlkm | `mtk-vcodec-enc.ko` | `stock-dlkm/lib/modules/mtk-vcodec-enc.ko` (477240, `60aa324f…`), имп. 211 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk_slbc,mtk-smi,mtk-smi-dbg,iommu_debug,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (8 `.c` + `venc/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-enc.o`; 8 объектов `mtk-vcodec-enc-y`; те же флаги/include (`-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`, `trusted_mem`, `geniezone/public` и др.) |
 
 ## Состав и источники (подпачка 2)
 
@@ -136,14 +177,25 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
   этих объектах нет. После правки `perf_common_v` — OK (имп. 4/4, kCFI 4/4
   real-diff 0, эксп. 0/0, depends `mtk_perf_common`); пересборка подпачки 2 —
   `ИТОГ: 5/5 OK`, `BUILD_OK`.
+- **`public/trusted_mem_api.h` (подпачка 3).** Первая сборка `mtk_vcodec_dec`
+  упала на `iommu_pseudo.h:8:10: fatal error: 'public/trusted_mem_api.h' file
+  not found` (`mtk_vcodec_dec.c`/`venc_common_if.c` включают `iommu_pseudo.h`
+  из `.../iommu`, который включает `<public/trusted_mem_api.h>`). В оба mk
+  (`mtk_vcodec_dec.mk`, `mtk_vcodec_enc.mk`) добавлены
+  `-I$(DMP)/drivers/misc/mediatek/trusted_mem` и (как в
+  `modules/b09/mk/iommu_gz.mk`) `-I$(DMP)/drivers/misc/mediatek/geniezone/public`;
+  CONFIG-флаги не менялись. Системный аудит `#include` всех 16 `.c` + flat `*.h`
+  подпачки 3: других непокрытых DMP/MKM-заголовков нет. Повторная сборка —
+  `ИТОГ: 2/2 OK`, `BUILD_OK`.
 
 ## Файлы, mk и флаги
 
-- `build.sh` — `ALL="mtk_smi mtk_vcodec_common mtk_vcodec_sys_api
-  perf_common_v mtk_vcu"` (без аргументов собирает подпачку 2),
-  `OLD_ALL="mtk_wdt nvmem_mt635x_efuse nvmem_mtk_devinfo phy_mtk_tphy
-  mtk_uart_apdma"`, `MK_ALL="$ALL $OLD_ALL"`: `prepare()` копирует исходники и mk
-  всех 10 модулей, подпачка 1 собирается передачей имён аргументами.
+- `build.sh` — `ALL="mtk_vcodec_dec mtk_vcodec_enc"` (без аргументов собирает
+  подпачку 3), `OLD_ALL="mtk_smi mtk_vcodec_common mtk_vcodec_sys_api
+  perf_common_v mtk_vcu mtk_wdt nvmem_mt635x_efuse nvmem_mtk_devinfo
+  phy_mtk_tphy mtk_uart_apdma"` (остальные 10), `MK_ALL="$ALL $OLD_ALL"` (12):
+  `prepare()` копирует исходники и mk всех 12 модулей, подпачки 1–2 собираются
+  передачей имён аргументами.
   `B=/mnt/ssd/kernel-src/b14-build`, лог `build-$(date +%Y%m%d).log`, strip в
   `stripped/`, `patch_exports_to_stock.py` (`modules/tools`) + локальный
   `patch_depends_to_stock.py`, `verify_mod.py` + таблица, «ИТОГ: N/N OK»,
@@ -218,11 +270,32 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
     `include/linux/soc/mediatek` (`mtk-cmdq-ext.h`), `cmdq/mailbox`
     (`cmdq-sec.h`), `iommu` (`iommu_pseudo.h`), `heaps` (`mtk_heap.h`),
     mt-plat, `include`, `include/soc/mediatek`; `TINYSYS_VCP_SUPPORT` не задан.
+  - **`mtk_vcodec_dec`** — 9 объектов: `mtk_vcodec_dec_drv.o`,
+    `mtk_vcodec_dec.o`, `mtk_vcodec_dec_pm.o`, `mtk_vcodec_dec_slc.o`,
+    `vdec_drv_if.o`, `vdec/vdec_common_if.o`, `vdec/vdec_vcu_if.o`,
+    `vdvfs_vqos/mtk_vcodec_dec_pm_plat.o`, `vdvfs_vqos/vcodec_dvfs.o` (подкаталоги
+    сохранены в `src/`/`mods/`, kbuild поддерживает пути в `*-y`);
+    `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3` (в стоке ветка `!SMMU_V3`:
+    `is_disable_map_sec`; включённый добавил бы `of_find_compatible_node` из
+    `mtk-smmu-v3.h`); `-I$(src)` + `mtk-vcu`, `heaps`, `slbc`, `smi`, `iommu`,
+    `trusted_mem`, `geniezone/public`, `arm-smmu-v3`, `mtk-interconnect`,
+    `thermal/mediatek`, `vcp/rv_v2`, `vcp/include`, `sched`,
+    `include/{linux/,}soc/mediatek`, mt-plat; `TINYSYS_VCP_SUPPORT` не задан
+    (`vdec_vcp_if.c` не берётся), `IOMMU_MISC_SECURE=1`+`-USMMU_V3` →
+    `is_disable_map_sec`, `IOMMU_MISC_DBG=1` → `mtk_iommu_register_fault_callback`.
+  - **`mtk_vcodec_enc`** — 8 объектов: `mtk_vcodec_enc_drv.o`,
+    `mtk_vcodec_enc.o`, `mtk_vcodec_enc_pm.o`, `venc_drv_if.o`,
+    `venc/venc_common_if.o`, `venc/venc_vcu_if.o`,
+    `vdvfs_vqos/mtk_vcodec_enc_pm_plat.o`, `vdvfs_vqos/vcodec_dvfs.o`; те же
+    `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3` и include-пути (плюс `mtk-smi` в
+    depends из-за `smi_sysram_enable`/`mtk_smi_sysram_set`/`smi_monitor_*`);
+    `vcodec_dvfs.c` общий с dec, но собирается независимо в своём каталоге.
 
 ## Грабли, замечания ревьюера и риски
 
-- **Расхождение `source_path` в `status.tsv` (4 модуля).** У `mtk_wdt`,
-  `phy_mtk_tphy`, `mtk_uart_apdma`, `mtk_smi` в `status.tsv` указан
+- **Расхождение `source_path` в `status.tsv` (6 модулей: 4 из подпачек 1–2 +
+  dec/enc подпачки 3).** У `mtk_wdt`, `phy_mtk_tphy`, `mtk_uart_apdma`,
+  `mtk_smi` и `mtk_vcodec_dec`/`mtk_vcodec_enc` в `status.tsv` указан
   `Xiaomi_Kernel_OpenSource`, а сток соответствует вариантам
   `MTK_kernel_device_modules` (как `mtk_cqdma` в b13): `mtk_wdt` — aliases стока
   без mt67xx-лишних; `phy_mtk_tphy` — procfs, `mt6781/6833/6853-tphy`,
@@ -230,8 +303,12 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
   `../kernel_device_modules-6.12/...`, aliases `mt6577/mt2712/mt6779/mt6985` и
   22 экспорта; `mtk_smi` — строка пути в стоке
   `../kernel_device_modules-6.12/drivers/memory/mtk-smi.c`, 31 экспорт MTK-версии
-  (6758 строк против 867 в Xiaomi-варианте). **Ревьюер подтвердил: MTK-вариант
-  верный** (подпачка 1); `status.tsv` не правился (не разрешён к правке).
+  (6758 строк против 867 в Xiaomi-варианте); `mtk_vcodec_dec`/`enc` — указан
+  `Xiaomi_Kernel_OpenSource/.../vcodec/{decoder,encoder}` (upstream-раскладка),
+  сток собран из `MTK_kernel_device_modules/.../mtk-vcodec/` (пути `.c` в `.ko`,
+  символы `mtk_vdec_init_slc`/`get_dec_vcu_if`/`venc_smi_monitor_mode`).
+  **Ревьюер подтвердил: MTK-вариант верный** (подпачка 1); `status.tsv` не
+  правился (не разрешён к правке).
 - **`nvmem_*` — имена модулей (исправлено при подготовке).** Исходники
   `mt635x-efuse.c`/`mtk-devinfo.c`, а `.ko`/modinfo — составные:
   `nvmem-mt635x-efuse.ko` (`name=nvmem_mt635x_efuse`) и
@@ -283,17 +360,27 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
   от `CONFIG_MTK_IOMMU_MISC_SECURE=1`. Имп. 126/126, kCFI 59/59 real-diff 0
   (only_built 1 `vcu_get_disp_mapped_iova`, opcode_diff 1 `mtk_vcu_allocation`),
   эксп. 15/15 (patch CRC 11), depends полный (7 токенов, порядок совпал).
-- `status.tsv` не изменялся (10 модулей подпачек 1–2 уже стоят `verified`;
-  `mtk_vcodec_dec`, `mtk_vcodec_enc` — `source`; всего 355 `tested`, 10
-  `verified`, 18 `source`, 5 `built`, 10 `closed`).
+- **`mtk_vcodec_dec`/`mtk_vcodec_enc` — `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3` и
+  include.** В mgk_defs макрос =1, но в стоке ветка `!SMMU_V3`
+  (`is_disable_map_sec`); без `-U` появится `of_find_compatible_node`/пропадёт
+  `is_disable_map_sec`. `CONFIG_MTK_AEE_FEATURE=1` оставлен: активных
+  `v4l2_aee_print` в этих `.c` нет (только комментарии). Внешние
+  `mach/mt_iommu.h`, `mach/pseudo_m4u.h`, `smi_port.h` — под выключенным
+  `CONFIG_MTK_PSEUDO_M4U`. `public/trusted_mem_api.h` — через `-I.../trusted_mem`
+  (см. «Исправления сборки»). Имп. 242/242 и 212/212, kCFI 199/199 и 177/177
+  real-diff 0, эксп. 0/0, depends совпали (порядок `depends order ok`).
+- `status.tsv` не изменялся (B14: все 12 модулей — `verified`, включая
+  `mtk_vcodec_dec`, `mtk_vcodec_enc`; всего 355 `tested`, 12 `verified`,
+  16 `source`, 5 `built`, 10 `closed`).
 
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b14-build/` (`mods/`, `stripped/`, `verify/*.json`),
-лог `build-20261226.log` (последний запуск — `=== 2026-12-26 16:07:24 b14 sub1
-build` — статичный echo в `build.sh`, фактически подпачка 2: 5 модулей,
-`ИТОГ: 5/5 OK`, `BUILD_OK`; 5 json). Запуск в защищённом юните
-`emerald-kernel-mod` (`OOMScoreAdjust=800`, `MemoryHigh=11G`):
+лог `build-20261226.log` (последний запуск — `=== 2026-12-26 16:18:08 b14 sub1
+build` — статичный echo в `build.sh`, фактически подпачка 3: 2 модуля,
+`ИТОГ: 2/2 OK`, `BUILD_OK`; сейчас в `verify/` и `stripped/` только dec/enc).
+Запуск в защищённом юните `emerald-kernel-mod` (`OOMScoreAdjust=800`,
+`MemoryHigh=11G`):
 
 ```
 systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -307,13 +394,19 @@ nvmem-mt635x-efuse,nvmem_mtk-devinfo,phy-mtk-tphy,mtk-uart-apdma}.json`; `.ko`
 сохранены в `sub1-ko/`. Подпачка 2 (запуск 16:07:24): `run-sub2.log` — unit
 success, 6.617 с, CPU 9.228 с, пик памяти 183.5 МБ (swap 0); verify 5/5 OK,
 json — `verify/{mtk-smi,mtk-vcodec-common,mtk-vcodec-sys-api,perf_common_v,
-mtk-vcu}.json`. `bash -n build.sh` — OK. Всё в `modules/b14` (не закоммичено);
-`git status --short` — только `?? modules/b14/`.
+mtk-vcu}.json` (json подпачек 1–2 сейчас перезаписаны запуском sub3; `.ko` —
+в `sub1-ko/`/`sub2-ko/`). Подпачка 3 (запуск 16:18:08): `run-sub3.log` — unit
+success, 4.723 с, CPU 12.011 с, пик памяти 317.9 МБ (swap 0); лог —
+`ИТОГ: 2/2 OK`, `BUILD_OK`; json — `verify/{mtk-vcodec-dec,mtk-vcodec-enc}.json`;
+`.ko` — в `stripped/` и `sub3-ko/` (`mtk-vcodec-dec.ko` 499520, sha256
+`f738ec6e…`; `mtk-vcodec-enc.ko` 475608, sha256 `7fcbccc7…`). `bash -n build.sh`
+— OK. Всё в `modules/b14` (не закоммичено); `git status --short` — только
+`?? modules/b14/`.
 
 ## Следующий шаг
 
-Подпачки 1–2 (10/10 OK) готовы к раскладке/коммиту после подпачки 3:
-подготовить и собрать подпачку 3 (`mtk_vcodec_dec`, `mtk_vcodec_enc`) →
-полная сборка B14 (12/12, `BUILD_OK`) → раскладка `.ko` в дерево и коммит →
-тестовые образы `/mnt/ssd/kernel-src/b14-image/`, ревью `install`, проверка на
-телефоне. Отчёт — `~/projects/emerald-buildnotes/reports/task-B14-other-wave.md`.
+B14 — 12/12 OK (собраны/сверены, 12 `verified` в `status.tsv`), стадия: готово к
+тестовому образу/прошивке. Дальше: раскладка `.ko` в дерево и коммит →
+тестовые образы `/mnt/ssd/kernel-src/b14-image/` → ревью `install` → проверка на
+телефоне → `tested`. Отчёт —
+`~/projects/emerald-buildnotes/reports/task-B14-other-wave.md`.
