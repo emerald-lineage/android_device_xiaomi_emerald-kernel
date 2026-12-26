@@ -1,7 +1,7 @@
-# b14 — волна B14 (группа other), 3 подпачки (12/12 OK): собраны, сверены — не прошита
+# b14 — волна B14 (группа other), 3 подпачки (12/12 tested): собраны, сверены, прошиты и проверены на телефоне
 
-Статус: **B14 — 12/12 OK (собраны/сверены, 12 `verified` в `status.tsv`), ещё
-не прошита и не проверена на телефоне; готово к тестовому образу/прошивке.**
+Статус: **B14 — 12/12 `tested` (собраны/сверены, в дереве, прошита и проверена
+на телефоне 26.12.2026; PASS, регрессий нет).**
 Подпачка 1 (5/5 OK, аудит `commit` OK, штамп `64bf73fe7daf9728429473b8`),
 подпачка 2 (5/5 OK, пересборка 26.12.2026 16:07, `BUILD_OK`), подпачка 3
 (2/2 OK, сборка 26.12.2026 16:18, `BUILD_OK`). Модули подпачки 1 (все
@@ -55,8 +55,8 @@ modinfo `name=nvmem_mt635x_efuse`, dep —), `nvmem_mtk_devinfo`
 `mtk_uart_get_apdma_rpt`, `mtk_uart_get_apdma_status`, `mtk_uart_rx_setting`,
 `mtk_uart_set_apdma_status`). `patch_depends_to_stock.py`: порядок совпал у всех
 5 (у `mtk_uart_apdma` — `irq-dbg`). Собранные `.ko` лежат в `sub1-ko/` стенда;
-в дереве `vendor_ramdisk/` пока стоковые файлы — раскладка и коммит после
-подпачек 1–3.
+`.ko` подпачек 1–3 разложены в дерево (`vendor_ramdisk/`, `vendor_dlkm/`) и
+закоммичены (коммиты `bc15271`, `d98c311`).
 
 ## Таблица verify (подпачка 2, 5/5 OK)
 
@@ -80,8 +80,9 @@ kCFI real-diff 0, экспорты совпадают (у `mtk_smi` 32/32, у `m
 `mtk-vcu` — json в `verify/{mtk-smi,mtk-vcodec-common,mtk-vcodec-sys-api,perf_common_v,mtk-vcu}.json`.
 Собранные `.ko` подпачки 2 лежат в `sub2-ko/` стенда (`mtk-smi.ko`,
 `mtk-vcodec-common.ko`, `mtk-vcodec-sys-api.ko`, `perf_common_v.ko`,
-`mtk-vcu.ko`); в дереве `vendor_dlkm/` пока стоковые файлы — раскладка/коммит
-после подпачки 3. Подпачка 2 ещё не прошита и не проверена на телефоне.
+`mtk-vcu.ko`); `.ko` разложены в дерево (`vendor_dlkm/`) и закоммичены.
+Подпачка 2 прошита и проверена на телефоне в составе B14 (см. «Проверка на
+телефоне»).
 
 ## Таблица verify (подпачка 3, 2/2 OK)
 
@@ -95,9 +96,9 @@ enc 212/212), kCFI real-diff 0 (199/199 и 177/177), экспорты 0/0, `depe
 modinfo совпадают со стоком. `patch_exports_to_stock.py`: 0 CRC у обоих (в
 стоке нет экспортов); `patch_depends_to_stock.py`: порядок совпал у обоих
 (`depends order ok`). `verify/{mtk-vcodec-dec,mtk-vcodec-enc}.json`; `.ko`
-лежат в `stripped/` и `sub3-ko/`. В дереве `vendor_dlkm/` пока стоковые файлы —
-раскладка/коммит после подпачки 3 (сейчас). Подпачка 3 ещё не прошита и не
-проверена на телефоне.
+лежат в `stripped/` и `sub3-ko/`. `.ko` разложены в дерево (`vendor_dlkm/`) и
+закоммичены. Подпачка 3 прошита и проверена на телефоне в составе B14 (см.
+«Проверка на телефоне»).
 
 ## Состав и источники (подпачка 3)
 
@@ -117,8 +118,8 @@ mtk-vcodec/` (MTK-вариант; в `status.tsv` `source_path` ошибочно
 
 | Модуль | Раздел | KO | сток | src_subtree | mk / объекты / флаги |
 |---|---|---|---|---|---|
-| `mtk_vcodec_dec` | vendor_dlkm | `mtk-vcodec-dec.ko` | `stock-dlkm/lib/modules/mtk-vcodec-dec.ko` (500816, `d13e30c6…`), имп. 241 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk-smi-dbg,iommu_debug,mtk_slbc,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (9 `.c` + подкаталоги `vdec/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-dec.o`; 9 объектов `mtk-vcodec-dec-y`; `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`; `-I$(src)` + `mtk-vcu`, `heaps`, `slbc`, `smi`, `iommu`, `trusted_mem`, `geniezone/public`, `arm-smmu-v3`, `mtk-interconnect`, `thermal/mediatek`, `vcp/rv_v2`, `vcp/include`, `sched`, `include/{linux/,}soc/mediatek`, mt-plat |
-| `mtk_vcodec_enc` | vendor_dlkm | `mtk-vcodec-enc.ko` | `stock-dlkm/lib/modules/mtk-vcodec-enc.ko` (477240, `60aa324f…`), имп. 211 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk_slbc,mtk-smi,mtk-smi-dbg,iommu_debug,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (8 `.c` + `venc/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-enc.o`; 8 объектов `mtk-vcodec-enc-y`; те же флаги/include (`-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`, `trusted_mem`, `geniezone/public` и др.) |
+| `mtk_vcodec_dec` | vendor_dlkm | `mtk-vcodec-dec.ko` | `stock-dlkm/lib/modules/mtk-vcodec-dec.ko` (500816, `d13e30c6…`), имп. 242 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk-smi-dbg,iommu_debug,mtk_slbc,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (9 `.c` + подкаталоги `vdec/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-dec.o`; 9 объектов `mtk-vcodec-dec-y`; `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`; `-I$(src)` + `mtk-vcu`, `heaps`, `slbc`, `smi`, `iommu`, `trusted_mem`, `geniezone/public`, `arm-smmu-v3`, `mtk-interconnect`, `thermal/mediatek`, `vcp/rv_v2`, `vcp/include`, `sched`, `include/{linux/,}soc/mediatek`, mt-plat |
+| `mtk_vcodec_enc` | vendor_dlkm | `mtk-vcodec-enc.ko` | `stock-dlkm/lib/modules/mtk-vcodec-enc.ko` (477240, `60aa324f…`), имп. 212 / эксп. 0, depends `mtk-vcodec-common,iommu_gz,system_heap,mtk_sec_heap,mtk_slbc,mtk-smi,mtk-smi-dbg,iommu_debug,thermal_interface,mtk-icc-core` | `drivers/media/platform/mtk-vcodec/` (8 `.c` + `venc/`, `vdvfs_vqos/`) | `obj-m := mtk-vcodec-enc.o`; 8 объектов `mtk-vcodec-enc-y`; те же флаги/include (`-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`, `trusted_mem`, `geniezone/public` и др.) |
 
 ## Состав и источники (подпачка 2)
 
@@ -369,9 +370,10 @@ mtk-vcodec/` (MTK-вариант; в `status.tsv` `source_path` ошибочно
   `CONFIG_MTK_PSEUDO_M4U`. `public/trusted_mem_api.h` — через `-I.../trusted_mem`
   (см. «Исправления сборки»). Имп. 242/242 и 212/212, kCFI 199/199 и 177/177
   real-diff 0, эксп. 0/0, depends совпали (порядок `depends order ok`).
-- `status.tsv` не изменялся (B14: все 12 модулей — `verified`, включая
-  `mtk_vcodec_dec`, `mtk_vcodec_enc`; всего 355 `tested`, 12 `verified`,
-  16 `source`, 5 `built`, 10 `closed`).
+- `status.tsv` не изменялся при сборке/сверке; после телефонной проверки 26.12
+  все 12 модулей B14 переведены в `tested` (включая `mtk_vcodec_dec`,
+  `mtk_vcodec_enc`; всего 367 `tested`, 0 `verified`, 16 `source`, 5 `built`,
+  10 `closed`).
 
 ## Сборка и проверка
 
@@ -400,13 +402,52 @@ success, 4.723 с, CPU 12.011 с, пик памяти 317.9 МБ (swap 0); ло�
 `ИТОГ: 2/2 OK`, `BUILD_OK`; json — `verify/{mtk-vcodec-dec,mtk-vcodec-enc}.json`;
 `.ko` — в `stripped/` и `sub3-ko/` (`mtk-vcodec-dec.ko` 499520, sha256
 `f738ec6e…`; `mtk-vcodec-enc.ko` 475608, sha256 `7fcbccc7…`). `bash -n build.sh`
-— OK. Всё в `modules/b14` (не закоммичено); `git status --short` — только
-`?? modules/b14/`.
+— OK. Модули разложены в дерево и закоммичены (`bc15271`, `d98c311`); финальный
+коммит — `docs: B14 other tested on phone`.
+
+## Проверка на телефоне (26.12.2026, PASS)
+
+Прошита 26.12.2026 (слот `_a`, build 2.27, boot 16:27, adb root). Тестовые
+образы `/mnt/ssd/kernel-src/b14-image/`:
+- `vendor_boot-b14.img` — `9e77eb0f3f2fa2bcb91c0d3309ce2f599880bae7831a16b94a40c755d4a43cd5`
+  (67 108 864 Б; 6 ramdisk-модулей B14: `mtk_wdt`, `nvmem-mt635x-efuse`,
+  `nvmem_mtk-devinfo`, `phy-mtk-tphy`, `mtk-uart-apdma`, `mtk-smi`), прошит
+  `vendor_boot_a` из bootloader.
+- `vendor_dlkm-b14.img` — `aa9c422d5ad6724f969760897a235e90f2bb00422b0fb97c148f1647234bf986`
+  (53 260 288 Б; 6 dlkm-модулей: `mtk-vcodec-common`, `mtk-vcodec-sys-api`,
+  `perf_common_v`, `mtk-vcu`, `mtk-vcodec-dec`, `mtk-vcodec-enc`), прошит
+  `vendor_dlkm_a` из fastbootd, resize `51904512 → 53260288`.
+- Бэкап/откат B13 — `/mnt/hdd/emerald-backups/kit-20261226-b14/`
+  (`vendor_boot_a-b13-base.img` `6b7da381…`, `vendor_dlkm_a-b13-base.img`
+  `88f69479…`, `SHASUMS.txt`, resize обратно `51904512`).
+
+Результаты (логи `~/projects/emerald-build/logs/phone/2026-12-26-1630-b14-test/`,
+`summary.txt`):
+- **12/12 `Live`**, **12/12 sha256 MATCH** (6 dlkm на `/vendor_dlkm/lib/modules/*.ko`
+  против `b14-build/all-ko`; 6 ramdisk — из `vendor_boot_a` read-only dd +
+  распаковка ramdisk, т.к. `/vendor_ramdisk` на Android не смонтирован).
+- **initcall:** 11/12 `returned 0` (все, у кого есть init); `mtk_vcodec_common` —
+  библиотека без initcall (Live, refcnt 4, holders: `mtk-vcodec-dec`,
+  `mtk-vcodec-enc`, `mtk-vcodec-sys-api`, `mtk-vcu`). Ошибок dmesg 0.
+- dmesg: Oops=0, BUG=0, kCFI=0, panic=0, hung task=0, WARNING=5 / Call trace=5 —
+  тот же набор, что в B13 (3 штатных boot-warning + e2fsck/eBPF строки); новых
+  предупреждений от B14 нет. taint=3 (`perf_common_v` Proprietary — штатно).
+  avc denied dmesg=85 / logcat=117.
+- logcat: FATAL EXCEPTION=0, ANR=0; dropbox: новых падений/ANR нет (SYSTEM_TOMBSTONE
+  старые 25.12); crashbuf: `MI_RIC` SIGABRT 16:27:33 — как в B13 (не новый).
+- **Регрессии:** 36/36 prev-модулей `Live` (B13 12, B12 12, B11 12).
+- Функционально: `/data` f2fs rw (`DATA_RW_OK`), `wlan0` UP/operstate up,
+  battery 100 % (USB powered, 30.1 °C), `/dev/video0/1/2` (`mtk-jpeg-enc`,
+  `mtk-vcodec-dec`, `mtk-vcodec-enc`), c2.mtk.* кодеки в media.player
+  (avc/hevc/vp9/vpx/mpeg4/mpeg2/h263/heif + secure), камера 3 устройства,
+  `system_server` (pid 1453), `surfaceflinger` (1236), overlays emerald [x],
+  zram/swap активен, thermal status 0.
+- Вердикт: **B14 PASS** — 12/12 `tested`; образы `b14-image`, отчёт
+  `~/projects/emerald-buildnotes/reports/task-B14-other-wave.md`.
 
 ## Следующий шаг
 
-B14 — 12/12 OK (собраны/сверены, 12 `verified` в `status.tsv`), стадия: готово к
-тестовому образу/прошивке. Дальше: раскладка `.ko` в дерево и коммит →
-тестовые образы `/mnt/ssd/kernel-src/b14-image/` → ревью `install` → проверка на
-телефоне → `tested`. Отчёт —
+B14 — 12/12 `tested` (367 `tested`, 0 `verified`, 16 `source`, 5 `built`,
+10 `closed`). Дальше — batch **B15** (12 модулей, группа other, все `source`),
+затем B16 (4) и 5 `built` с batch `-`. Отчёт —
 `~/projects/emerald-buildnotes/reports/task-B14-other-wave.md`.
