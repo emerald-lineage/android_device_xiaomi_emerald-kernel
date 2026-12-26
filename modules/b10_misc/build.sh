@@ -3,6 +3,7 @@
 # CRCs to the stock 305 values, strip debug info and verify each .ko.
 # Batch 1 (5 of 12): rt4831a_drv, scp, sensorhub, simtray, sspm_v3.
 # Batch 2 added (5 of 12): sub2af, subaf, tinysys_scmi, touch_boost, trusted_mem.
+# Batch 3 added (2 of 12): tms_device_modules, trace_mmstat.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -11,7 +12,8 @@
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b10-misc-build):
 #   vendor_ramdisk: rt4831a_drv, tinysys-scmi
-#   vendor_dlkm: scp, sensorhub, simtray, sspm_v3, sub2af, subaf, touch_boost, trusted_mem
+#   vendor_dlkm: scp, sensorhub, simtray, sspm_v3, sub2af, subaf, touch_boost, trusted_mem,
+#                tms_device_modules, trace_mmstat
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -32,7 +34,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B10=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="rt4831a_drv scp sensorhub simtray sspm_v3 sub2af subaf tinysys_scmi touch_boost trusted_mem"
+ALL="rt4831a_drv scp sensorhub simtray sspm_v3 sub2af subaf tinysys_scmi touch_boost trusted_mem tms_device_modules trace_mmstat"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -46,6 +48,8 @@ module_dir() { case $1 in
   tinysys_scmi) echo "$1/drivers/misc/mediatek/tinysys_scmi" ;;
   touch_boost) echo "$1/drivers/misc/mediatek/performance/touch_boost" ;;
   trusted_mem) echo "$1/drivers/misc/mediatek/trusted_mem" ;;
+  tms_device_modules) echo "$1/drivers/misc/mediatek/nfc/tmsdrv" ;;
+  trace_mmstat) echo "$1/drivers/misc/mediatek/mmstat" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -59,6 +63,8 @@ src_subtree() { case $1 in
   tinysys_scmi) echo drivers/misc/mediatek/tinysys_scmi ;;
   touch_boost) echo drivers/misc/mediatek/performance/touch_boost ;;
   trusted_mem) echo drivers/misc/mediatek/trusted_mem ;;
+  tms_device_modules) echo drivers/misc/mediatek/nfc/tmsdrv ;;
+  trace_mmstat) echo drivers/misc/mediatek/mmstat ;;
 esac; }
 
 stock_dir() { case $1 in
@@ -117,7 +123,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [rt4831a_drv]=rt4831a_drv [scp]=scp [sensorhub]=sensorhub [simtray]=simtray [sspm_v3]=sspm_v3 [sub2af]=sub2af [subaf]=subaf [tinysys_scmi]=tinysys-scmi [touch_boost]=touch_boost [trusted_mem]=trusted_mem )
+declare -A KO=( [rt4831a_drv]=rt4831a_drv [scp]=scp [sensorhub]=sensorhub [simtray]=simtray [sspm_v3]=sspm_v3 [sub2af]=sub2af [subaf]=subaf [tinysys_scmi]=tinysys-scmi [touch_boost]=touch_boost [trusted_mem]=trusted_mem [tms_device_modules]=tms_device_modules [trace_mmstat]=trace_mmstat )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

@@ -1,4 +1,4 @@
-# b10_misc — волна B10 (mtk-misc): подпачки 1–2, 10 из 12 модулей — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b10_misc — волна B10 (mtk-misc): 12 модулей из 12 — собраны, сверены, в дереве; НЕ прошиты (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_ramdisk** — `rt4831a_drv` (`rt4831a_drv.ko`, dep
@@ -9,17 +9,18 @@
 **vendor_dlkm** — `sub2af` (`sub2af.ko`, dep —), `subaf` (`subaf.ko`, dep —), `touch_boost`
 (`touch_boost.ko`, dep `mtk_ioctl_touch_boost`), `trusted_mem` (`trusted_mem.ko`, dep
 `iommu_gz,mcDrvModule-ffa,gz_tz_system`).
-Остались 2 модуля B10 (подпачка 3): `tms_device_modules`, `trace_mmstat`.
+**Подпачка 3 (2 из 12):** **vendor_dlkm** — `tms_device_modules` (`tms_device_modules.ko`, dep
+`nfc_i2c`), `trace_mmstat` (`trace_mmstat.ko`, dep `mtk_gpu_hal`).
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог `b10_misc`,
 стенд `/mnt/ssd/kernel-src/b10-misc-build/`: `modules/b10/`, `b10-build/`, `b10-image/` заняты
 волной B10 connectivity/IOMMU (25.12).
 
-**Подпачки 1–2: 10/10 модулей собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены
-(`verify_mod.py` 10/10 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
-НЕ прошивались** — тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`,
-прошивка и телефонная проверка — после сборки всех 12 модулей B10.
+**Подпачки 1–3: 12/12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены
+(`verify_mod.py` 12/12 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
+НЕ прошивались** — телефонный тест (тестовый образ `vendor_boot` + `vendor_dlkm`, бэкап, ревью
+`install`, прошивка) ожидает волнового образа B10.
 
-## Состав (подпачки 1–2)
+## Состав (подпачки 1–3)
 
 | Модуль | Раздел | Источник | Размер / sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|
@@ -31,14 +32,16 @@
 | `sub2af` | vendor_dlkm | tanzanite `.../lens/vcm/proprietary/sub2/` (`sub2_lens.c` + `common/ak7371af/AK7371AF.c`) | 40744 / `32f3e16818ed021de0b9b9e347c8e364b97c8c35e23530db709c22f044c20387` | OK: 41/41, 22/22 (0), 0/0, — |
 | `subaf` | vendor_dlkm | tanzanite `.../lens/vcm/proprietary/sub/` (`sub_lens.c` + 13 AF-драйверов) | 88568 / `4119e570e9c72f25e3efa0904358d0f725313f03fdf0a428ca2e1ccccfec1a3f` | OK: 42/42, 67/67 (0), 0/0, — |
 | `tinysys_scmi` (KO `tinysys-scmi.ko`) | vendor_ramdisk | tanzanite `.../tinysys_scmi/` (`tinysys-scmi-drv.c`, `tinysys.c`) | 28616 / `c72280ada9853555b28b051e65f64e4a8265015d2e926d3815b3cc6da1289781` | OK: 13/13, 19/19 (0), 6/6, — |
+| `tms_device_modules` | vendor_dlkm | tanzanite `.../nfc/tmsdrv/` (7 `.c`: `tms_common`, `nfc/{nfc_common,nfc_driver}`, `guidev/guide_driver`, `debuger/{logger,debuger,checker}`; `ese/` не собирается) | 110752 / `d69ca5e1188a8dd59604e6485d20a15389c731d585ed5278ad1629a07e440f99` | OK: 91/91, 62/62 (0), 0/0, `nfc_i2c` |
 | `touch_boost` | vendor_dlkm | tanzanite `.../performance/touch_boost/touch_boost.c` (+ `.h`, `touch_boost_trace_event.h`) | 67632 / `9c920d0e0b81085e4890d0010c1218d5397fa2723b5a3a851bfb6b37fd7e21b5` | OK: 71/71, 49/49 (0), 0/0, `mtk_ioctl_touch_boost` |
+| `trace_mmstat` | vendor_dlkm | tanzanite `.../mmstat/trace_mmstat.c` | 45152 / `ba83e26177a9ee4b6e605a5e9cbefdb16433d6442a61ba0918ece6ae6b12ecc3` | OK: 53/53, 21/21 (0), 0/0, `mtk_gpu_hal` |
 | `trusted_mem` | vendor_dlkm | tanzanite `.../trusted_mem/` (18 `.c`, не-FFA `tmem_carveout_heap.c`) | 158248 / `876c97279f20f6e13745381830fe6ba26e8af281bb1effdb172b93f5113ce2fe` | OK: 73/73, 143/143 (0), 18/18, `iommu_gz,mcDrvModule-ffa,gz_tz_system` |
 
-**10/10 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают,
-`depends` и modinfo совпадают со стоком. `patch_exports_to_stock.py`: 0 CRC у 9 модулей,
+**12/12 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают,
+`depends` и modinfo совпадают со стоком. `patch_exports_to_stock.py`: 0 CRC у 10 модулей,
 у `trusted_mem` — 3 CRC (`get_ssmr_dev`, `trusted_mem_api_alloc`, `trusted_mem_api_unref`);
 у `tinysys_scmi` — 1 CRC (`get_scmi_tinysys_info`). `patch_depends_to_stock.py`: порядок
-совпал без правки у 9 модулей, у `trusted_mem` переставлен
+совпал без правки у 11 модулей, у `trusted_mem` переставлен
 (`gz_tz_system,iommu_gz,mcDrvModule-ffa` → `iommu_gz,mcDrvModule-ffa,gz_tz_system`).
 У `sspm_v3` kCFI 37/38 при real-diff 0 — 1 локальная функция built.
 
@@ -146,16 +149,34 @@
 - `common.mk` — из b09_misc с `include $(B10)/mgk_defs.mk`; `mgk_defs.mk` — копия b09_misc
   (конфиг 2.27); `patch_depends_to_stock.py` — копия из b09_misc.
 
+### Подпачка 3
+
+- **`tms_device_modules`.** 7 объектов (`tms_common.o`, `nfc/nfc_common.o`,
+  `nfc/nfc_driver.o`, `guidev/guide_driver.o`, `debuger/{logger,debuger,checker}.o`; `ese/`
+  не собирается — в стоке нет `ese_*`), include `-I$(src)`. **Фикс по стоку:**
+  сняты `-DTMS_DEBUGER_LOGGER`/`-DTMS_DEBUGER_CHECKER` (в стоке нет `logger_cache`/
+  `checker_trace` и лишних импортов `__kfifo_*`, `ktime_get_real_ts64`, `seq_write`,
+  `vsnprintf`), задан **`-DCONFIG_TMS_GUIDE_DEVICE=1`** (в стоке guidev активен,
+  `tms_guide_init`); в `guide_driver.c` в ветке `OTHER_NFC` включены вызовы
+  `nfc_i2c_dev_probe/remove/suspend/resume` (внешние из `nfc_i2c.ko` B09, symvers-строки
+  в `stock.symvers.all`) → depends `nfc_i2c`. `CONFIG_TMS_ESE_DEVICE`/`CONFIG_TMS_NFC_DEVICE`
+  не заданы. 0 экспортов, имп. 91/91, kCFI 62/62.
+- **`trace_mmstat`.** 1 объект `trace_mmstat.c`; include `-I$(src)`;
+  `CONFIG_MMSTAT_TRACER=1` (161), `CONFIG_MTK_GPU_SUPPORT=1` (290), `CONFIG_ZSMALLOC=1` (716)
+  уже в `mgk_defs`; `CONFIG_MTK_ION` не задан (в стоке `dmabuf_pool`, не `ion`). 0 экспортов,
+  имп. 53/53, kCFI 21/21, depends `mtk_gpu_hal`.
+
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b10-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (`BUILD_OK`, `ИТОГ: 10/10 OK`), запуск — `build.sh` в защищённом
+`build-20261226.log` (`BUILD_OK`, `ИТОГ: 12/12 OK`), запуск — `build.sh` в защищённом
 юните (`systemd-run --user --unit=emerald-kernel-mod ... -p OOMScoreAdjust=800
 -p MemoryHigh=11G -p OOMPolicy=continue -p Nice=10 bash .../b10_misc/build.sh`).
-`verify_mod.py` 10/10 OK; `strip` в `stripped/`, `patch_exports_to_stock.py` (0 CRC у 9,
+`verify_mod.py` 12/12 OK; `strip` в `stripped/`, `patch_exports_to_stock.py` (0 CRC у 10,
 3 CRC у `trusted_mem`, 1 CRC у `tinysys_scmi`), `patch_depends_to_stock.py` (порядок
-совпал у 9, переставлен у `trusted_mem`). Подготовка подпачек —
-`/mnt/ssd/kernel-src/b10-misc-build/prep-sub1.md`, `prep-sub2.md`; разборы правок —
-`verify/tinysys-scmi-fix.md`, `verify/touch-boost-fix.md`, `verify/trusted-mem-risk.md`.
-Статус: собраны, сверены, в дереве; НЕ прошиты; в `status.tsv` 10 строк B10 — `verified`
-(правит оркестратор). Остались `tms_device_modules`, `trace_mmstat` (подпачка 3).
+совпал у 11, переставлен у `trusted_mem`). Подготовка подпачек —
+`/mnt/ssd/kernel-src/b10-misc-build/prep-sub1.md`, `prep-sub2.md`, `prep-sub3.md`; разборы
+правок — `verify/tinysys-scmi-fix.md`, `verify/touch-boost-fix.md`,
+`verify/trusted-mem-risk.md`.
+Статус: собраны, сверены, в дереве; НЕ прошиты (ожидает волнового образа B10);
+в `status.tsv` строки B10 — `verified` (правит оркестратор).
