@@ -4,6 +4,7 @@
 # Batch 1 (5 of 12): mtk_slbc, mtk_smi_dbg, mtk_ssc, mtk_ssc_dbg_v2, mtk_swpm_legacy.
 # Batch 2 (5 of 12): mtk_swpm_perf_arm_pmu_legacy, mtk_swpm_dbg_common_v1_legacy,
 #   mtk_vow, nfc_i2c, perf_helper.
+# Batch 3 (2 of 12): pidmap, rps_perf.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -16,7 +17,8 @@
 #   vendor_dlkm: mtk-ssc (module mtk_ssc), mtk-ssc-dbg-v2 (module mtk_ssc_dbg_v2),
 #     mtk-swpm-legacy (module mtk_swpm_legacy), mtk-swpm-dbg-common-v1-legacy
 #     (module mtk_swpm_dbg_common_v1_legacy), mtk-vow (module mtk_vow), nfc_i2c,
-#     perf_helper (also vendor_ramdisk, same .ko)
+#     perf_helper (also vendor_ramdisk, same .ko), rps_perf
+#   vendor_ramdisk (also): pidmap
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -37,7 +39,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B09=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mtk_slbc mtk_smi_dbg mtk_ssc mtk_ssc_dbg_v2 mtk_swpm_legacy mtk_swpm_perf_arm_pmu_legacy mtk_swpm_dbg_common_v1_legacy mtk_vow nfc_i2c perf_helper"
+ALL="mtk_slbc mtk_smi_dbg mtk_ssc mtk_ssc_dbg_v2 mtk_swpm_legacy mtk_swpm_perf_arm_pmu_legacy mtk_swpm_dbg_common_v1_legacy mtk_vow nfc_i2c perf_helper pidmap rps_perf"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -48,6 +50,8 @@ module_dir() { case $1 in
   mtk_vow) echo "$1/drivers/misc/mediatek/vow" ;;
   nfc_i2c) echo "$1/drivers/misc/mediatek/nfc/nxp-nfc" ;;
   perf_helper) echo "$1/drivers/misc/perfhelper" ;;
+  pidmap) echo "$1/drivers/misc/mediatek/pidmap" ;;
+  rps_perf) echo "$1/drivers/misc/mediatek/rps" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -58,10 +62,12 @@ src_subtree() { case $1 in
   mtk_vow) echo drivers/misc/mediatek/vow ;;
   nfc_i2c) echo drivers/misc/mediatek/nfc/nxp-nfc ;;
   perf_helper) echo drivers/misc/perfhelper ;;
+  pidmap) echo drivers/misc/mediatek/pidmap ;;
+  rps_perf) echo drivers/misc/mediatek/rps ;;
 esac; }
 
 stock_dir() { case $1 in
-  mtk_ssc|mtk_ssc_dbg_v2|mtk_swpm_legacy|mtk_swpm_dbg_common_v1_legacy|mtk_vow|nfc_i2c|perf_helper) echo "$STOCK_DLKM" ;;
+  mtk_ssc|mtk_ssc_dbg_v2|mtk_swpm_legacy|mtk_swpm_dbg_common_v1_legacy|mtk_vow|nfc_i2c|perf_helper|rps_perf) echo "$STOCK_DLKM" ;;
   *) echo "$STOCK_RAMDISK" ;;
 esac; }
 
@@ -89,7 +95,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mtk_slbc]=mtk_slbc [mtk_smi_dbg]=mtk-smi-dbg [mtk_ssc]=mtk-ssc [mtk_ssc_dbg_v2]=mtk-ssc-dbg-v2 [mtk_swpm_legacy]=mtk-swpm-legacy [mtk_swpm_perf_arm_pmu_legacy]=mtk-swpm-perf-arm-pmu-legacy [mtk_swpm_dbg_common_v1_legacy]=mtk-swpm-dbg-common-v1-legacy [mtk_vow]=mtk-vow [nfc_i2c]=nfc_i2c [perf_helper]=perf_helper )
+declare -A KO=( [mtk_slbc]=mtk_slbc [mtk_smi_dbg]=mtk-smi-dbg [mtk_ssc]=mtk-ssc [mtk_ssc_dbg_v2]=mtk-ssc-dbg-v2 [mtk_swpm_legacy]=mtk-swpm-legacy [mtk_swpm_perf_arm_pmu_legacy]=mtk-swpm-perf-arm-pmu-legacy [mtk_swpm_dbg_common_v1_legacy]=mtk-swpm-dbg-common-v1-legacy [mtk_vow]=mtk-vow [nfc_i2c]=nfc_i2c [perf_helper]=perf_helper [pidmap]=pidmap [rps_perf]=rps_perf )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

@@ -1,4 +1,4 @@
-# b09_misc — волна B09 (mtk-misc): подпачки 1–2 (10 из 12 модулей) — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b09_misc — волна B09 (mtk-misc): все 12 модулей из исходников — собраны, сверены, в дереве; НЕ прошиты (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_ramdisk** — `mtk_slbc` (`mtk_slbc.ko`), `mtk_smi_dbg`
@@ -10,17 +10,17 @@
 `mtk_swpm_dbg_common_v1_legacy` (`mtk-swpm-dbg-common-v1-legacy.ko`, dep
 `mtk-swpm-legacy,ged,mtk_gpu_hal,mtk-swpm-perf-arm-pmu-legacy`), `mtk_vow` (`mtk-vow.ko`,
 dep `scp,mtk_tinysys_ipi`), `nfc_i2c`, `perf_helper` (в обоих разделах, как в стоке 305).
-Остались 2 модуля B09 (подпачка 3): `pidmap`, `rps_perf`.
+**Подпачка 3 (2 из 12):** **vendor_ramdisk** — `pidmap`; **vendor_dlkm** — `rps_perf`.
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог `b09_misc`,
 стенд `/mnt/ssd/kernel-src/b09-misc-build/`: `modules/b09/`, `b09-build/`, `b09-image/` заняты
 волной B09 IOMMU/TCPC/USB (25.12).
 
-**Подпачки 1–2: 10/10 модулей собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены
-(`verify_mod.py` 10/10 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
-НЕ прошивались** — тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`,
-прошивка и телефонная проверка — после сборки оставшихся 2 модулей B09.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK)
+и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** —
+тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и
+телефонная проверка — следующий шаг.
 
-## Состав (подпачки 1–2, 10 модулей)
+## Состав (все 12 модулей)
 
 | Модуль | Раздел | Источник | Размер / sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|
@@ -34,13 +34,15 @@ dep `scp,mtk_tinysys_ipi`), `nfc_i2c`, `perf_helper` (в обоих раздел
 | `mtk_vow` (modinfo `mtk_vow`) | vendor_dlkm | tanzanite `.../vow/ver02/` (`vow.c`, `vow_scp.c`) | 139088 / `c9fcb711a46bc985c1d2978de370b768b29dc7df456bbe8b5dc54a7259e9b362` | OK: 54/54, 76/77 (0), 2/2, `scp,mtk_tinysys_ipi` |
 | `nfc_i2c` | vendor_dlkm | tanzanite `.../nfc/nxp-nfc/` (3 `.c`: `common.c`, `common_ese.c`, `i2c_drv.c`) | 52920 / `c11d6b5e9c13bf6adac75884a37fb632c855f569f890a3cc5ede501694fcb17b` | OK: 58/58, 32/32 (0), 6/6, — |
 | `perf_helper` | vendor_dlkm + vendor_ramdisk | tanzanite `drivers/misc/perfhelper/perfhelper.c` (+ `perfhelper.h`) | 54888 / `61ed614ba204bfcdd770e4122c8357ee48873ecd8fa82fca76cde412d335321c` | OK: 65/65, 30/30 (0), 0/0, — |
+| `pidmap` | vendor_ramdisk | tanzanite `.../pidmap/pidmap.c` | 24128 / `46f4618ce88eec41c396cd3c734a42a8743c74005494946e2ffc1981f4d5926f` | OK: 24/24, 10/10 (0), 1/1, — |
+| `rps_perf` | vendor_dlkm | tanzanite `.../rps/rps_perf.c` (+ `rps_perf.h`) | 14168 / `6cf9b8671752b480fb224f27e9367060a69a2b76333d16473caad43e85adf292` | OK: 12/12, 1/1 (0), 1/1, — |
 
-**10/10 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+**12/12 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают
 (`patch_exports_to_stock.py`: `mtk_smi_dbg` 5 CRC, `mtk_ssc` 1 — `ssc_kobj`, `nfc_i2c` 5 CRC
-(4 `nfc_i2c_dev_*` + `nfc_ese_pwr`/`perform_ese_cold_reset`), у остальных 0), `depends` и
-modinfo совпадают со стоком (`patch_depends_to_stock.py`: порядок у всех 10 совпал без
-правки). У `mtk-smi-dbg` (63/64) и `mtk-vow` (76/77) kCFI по 1 локальной функции built при
-real-diff 0.
+(4 `nfc_i2c_dev_*` + `nfc_ese_pwr`/`perform_ese_cold_reset`), `rps_perf` 1 — `set_rps_map`, у
+остальных 0), `depends` и modinfo совпадают со стоком (`patch_depends_to_stock.py`: порядок у
+всех 12 совпал без правки). У `mtk-smi-dbg` (63/64) и `mtk-vow` (76/77) kCFI по 1 локальной
+функции built при real-diff 0.
 
 ## Отличия конфигурации и грабли
 
@@ -113,6 +115,12 @@ real-diff 0.
   в обоих разделах (`stock-dlkm` и `stock-vramdisk`, sha одинаковый), поэтому `.ko`
   заменён и в `vendor_dlkm/perf_helper.ko` (и добавлен в `patch-images.py` для
   `vendor_dlkm`), и в `vendor_ramdisk/perf_helper.ko` (упаковывается сборкой).
+- **`pidmap`.** 1 объект (`pidmap.c`); include `-I$(src)`, `misc/mediatek/include`,
+  `include/mt-plat` (`<mt-plat/mtk_pidmap.h>`); `CONFIG_MTK_PID_MAP=1` уже в `mgk_defs.mk`;
+  CONFIG-веток в коде нет; экспорт `get_pidmap_aee_buffer`, depends — (как в стоке).
+- **`rps_perf`.** 1 объект (`rps_perf.c`, `rps_perf.h`); include `-I$(src)`;
+  `#if IS_ENABLED(CONFIG_RPS)` (`CONFIG_RPS=y` в `out/.config`), `CONFIG_MTK_NET_RPS=1` уже в
+  `mgk_defs.mk`; экспорт `set_rps_map` (1 CRC пропатчен), depends —.
 - `common.mk` — из b08_misc с `include $(B09)/mgk_defs.mk`; `mgk_defs.mk` — копия b08_misc
   (конфиг 2.27; уже есть `MTK_SLBC=1`, `MTK_SSC_MODULE=1`, `MTK_SSC_DBG_V2=1`,
   `TINYSYS_SSPM_SUPPORT=1`, `TINYSYS_SSPM_V3=1`, `MTK_AEE_FEATURE=1`, `PERF_HELPER=1`);
@@ -121,12 +129,12 @@ real-diff 0.
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b09-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (`BUILD_OK`, `ИТОГ: 10/10 OK`), запуск — `build.sh` в защищённом юните
+`build-20261226.log` (`BUILD_OK`, `ИТОГ: 12/12 OK`), запуск — `build.sh` в защищённом юните
 (`systemd-run --user --unit=emerald-kernel-mod ... -p OOMScoreAdjust=800 -p MemoryHigh=11G
--p OOMPolicy=continue -p Nice=10 bash .../b09_misc/build.sh`). `verify_mod.py` 10/10 OK;
-`strip` в `stripped/`, `patch_exports_to_stock.py` (5 CRC у `mtk_smi_dbg`, 1 у `mtk_ssc`,
-5 у `nfc_i2c`, остальные 0), `patch_depends_to_stock.py` (порядок зависит совпал у всех 10).
+-p OOMPolicy=continue -p Nice=10 bash .../b09_misc/build.sh`). `verify_mod.py` 12/12 OK;
+`strip` в `stripped/`, `patch_exports_to_stock.py` (5 CRC у `mtk_smi_dbg`, 1 у `mtk_ssc`, 5 у `nfc_i2c`, 1 у
+`rps_perf`, остальные 0), `patch_depends_to_stock.py` (порядок зависит совпал у всех 12).
 Подготовка подпачек — `/mnt/ssd/kernel-src/b09-misc-build/prep-sub{1,2}.md`; история правок
 (ver02, AEE, nfc, perf_helper) — в отчёте `reports/task-B09-mtk-misc-wave.md`. Статус:
-подпачки 1–2 собраны, сверены, в дереве; НЕ прошиты; в `status.tsv` 10 строк B09 —
+все 12 модулей собраны, сверены, в дереве; НЕ прошиты; в `status.tsv` 12 строк B09 —
 `verified` (правит оркестратор).
