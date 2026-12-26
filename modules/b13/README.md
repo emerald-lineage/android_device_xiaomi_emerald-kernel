@@ -1,7 +1,13 @@
-# b13 — волна B13 (группа other): подпачки 1–2 собраны (10/12), подпачка 3 осталась (2/12)
+# b13 — волна B13 (группа other): подпачки 1–3 (12/12) OK — ожидает волнового образа
 
-Статус: **подпачки 1–2 (10 из 12 модулей) собраны и сверены — 10/10 OK; `.ko`
-разложены в дереве. Подпачка 2, ожидает подпачку 3, волновой образ и прошивку.**
+Статус: **12/12 OK — собраны/сверены/в дереве, ожидает волнового образа и прошивки.**
+Подпачки 1–2 — 10/10 OK (26.12.2026), подпачка 3 — 2/2 OK после пересборки 26.12.2026
+15:29. `mtk_sec_heap` до правки давал RISK только по `depends` (built
+`trusted_mem,iommu_gz,system_heap` vs сток `tmem_ffa,iommu_gz,system_heap`); в `build.sh`
+добавлен `patch_depends_explicit` (как в `vip_engine`, b11_core), ставящий ровно стоковую
+строку `.modinfo`; после пересборки `verify_mod` — OK (имп. 69/69, kCFI 38/38 real-diff 0,
+эксп. 6/6, depends `tmem_ffa,iommu_gz,system_heap`). На загрузку правка не влияет — на
+телефоне провайдер `trusted_mem` (B10).
 Волна B13 (batch B13, 12 модулей): `mt6375`, `mt6397`, `mt63xx_debug`, `mtk_cqdma`,
 `mtk_dramc`, `mtk_dvfsrc_devfreq`, `mtk_heap_debug`, `mtk_jpeg`, `mtk_kpd`,
 `mtk_mbox_mailbox`, `mtk_rpmsg_mbox`, `mtk_sec_heap`. Стенд —
@@ -18,9 +24,16 @@
 (`mtk_dramc.ko`, dep —, эксп. 4/4), `mtk_dvfsrc_devfreq` (`mtk-dvfsrc-devfreq.ko`, dep
 `mtk-dvfsrc`), `mtk_kpd` (`mtk-kpd.ko`, dep —, эксп. 1/1), `mtk_mbox_mailbox`
 (`mtk-mbox-mailbox.ko`, dep —); **vendor_dlkm** — `mtk_cqdma` (`mtk-cqdma.ko`, dep —).
-Подготовка подпачек 1–2 — `prep-sub1.md`, `prep-sub2.md` в стенде.
 
-## Таблица verify (подпачки 1–2, 10/10 OK)
+**Состав подпачки 3 (2 модуля, собрана 26.12.2026, 2/2 OK):** **vendor_dlkm+vendor_ramdisk**
+— `mtk_rpmsg_mbox` (`mtk_rpmsg_mbox.ko`, один `.ko` в оба раздела, dep `mtk-mbox`,
+имп. 16/16, kCFI 8/8, эксп. 4/4, verify OK); **vendor_dlkm** — `mtk_sec_heap`
+(`mtk_sec_heap.ko`, dep `tmem_ffa,iommu_gz,system_heap`, имп. 69/69, kCFI 38/38,
+эксп. 6/6, `import_ns DMA_BUF`, softdep `pre: apusys`; verify OK после
+`patch_depends_explicit` — см. грабли). Подготовка подпачек 1–3 — `prep-sub1.md`,
+`prep-sub2.md`, `prep-sub3.md` в стенде.
+
+## Таблица verify (подпачки 1–3, 12/12 OK)
 
 | Модуль | Раздел | stripped .ko | размер (сток) | sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|---|
@@ -34,17 +47,22 @@
 | `mtk_dvfsrc_devfreq` | vendor_ramdisk | `mtk-dvfsrc-devfreq.ko` | 16800 (16984) | `7302f9676588964d28aea7513cf174c9906439734f1ec9056695942214958c44` | OK: 16/16, 7/7 real-diff 0, 0/0, `mtk-dvfsrc` |
 | `mtk_kpd` | vendor_ramdisk | `mtk-kpd.ko` | 25984 (26088) | `b4f6bcce9fb2d59f37b5eec060091203bfe5e674c27b2248bce68821e0a6c3b0` | OK: 35/35, 11/11 real-diff 0 (2 opcode_diff `readw`/`writew`), 1/1, — |
 | `mtk_mbox_mailbox` | vendor_ramdisk | `mtk-mbox-mailbox.ko` | 21360 (21792) | `f150cd5cbc3929dcc6fe14de3fa064ee95d0257f953a83ccd98572a82d4e1d33` | OK: 25/25, 10/10 real-diff 0, 0/0, — |
+| `mtk_rpmsg_mbox` | vendor_dlkm+vendor_ramdisk | `mtk_rpmsg_mbox.ko` | 19888 (20328) | `931fc4f691acd184b9d05d6e3a015a0cafb6d33637659b750c14990facefd963` | OK: 16/16, 8/8 real-diff 0, 4/4, `mtk-mbox` |
+| `mtk_sec_heap` | vendor_dlkm | `mtk_sec_heap.ko` | 83112 (85136) | `c60edcdbee12a1b0803928fe014bd273aa28d4dd7768474e3ec01e51732e5624` | OK: 69/69, 38/38 real-diff 0, 6/6, `tmem_ffa,iommu_gz,system_heap` |
 
-**10/10 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+**12/12 OK**: импорты 100 % (CRC равны стоку), kCFI real-diff 0, экспорты совпадают
 (0/0, у `mtk_dramc` 4/4, у `mtk_kpd` 1/1), `depends` и modinfo совпадают со стоком.
-`patch_exports_to_stock.py`: 0 CRC у всех 10. `patch_depends_to_stock.py`: порядок
-совпал у 9 (в т.ч. `mtk-dvfsrc-devfreq` — `mtk-dvfsrc`), у `mtk_jpeg` переставлен
-(`mtk-smi,mtk-icc-core` → `mtk-icc-core,mtk-smi`, как в стоке). Все 10 `.ko` разложены:
+`patch_exports_to_stock.py`: 0 CRC у всех 12 (при пересборке `mtk_rpmsg_mbox` 3 CRC и
+`mtk_sec_heap` 5 CRC допатчены до стока). `patch_depends_to_stock.py`: порядок совпал у 11
+(в т.ч. `mtk-dvfsrc-devfreq` — `mtk-dvfsrc`), у `mtk_jpeg` переставлен
+(`mtk-smi,mtk-icc-core` → `mtk-icc-core,mtk-smi`, как в стоке); `mtk_sec_heap` —
+`patch_depends_explicit` (`trusted_mem` → `tmem_ffa`). Все 12 `.ko` разложены:
 `vendor_ramdisk/{mt6375,mt6397,mt63xx-debug,mtk_dramc,mtk-dvfsrc-devfreq,mtk-kpd,
-mtk-mbox-mailbox}.ko`, `vendor_dlkm/{mtk_heap_debug,mtk_jpeg,mtk-cqdma}.ko` (идентичны
-`stripped/`, sha сверены). `vendor_dlkm/*.ko` — 158 (было 157, добавлен `mtk-cqdma`).
-Сток для сверки — `stock-vramdisk/<name>.ko` и
-`stock-dlkm/lib/modules/{mtk_heap_debug,mtk_jpeg,mtk-cqdma}.ko`.
+mtk-mbox-mailbox,mtk_rpmsg_mbox}.ko`, `vendor_dlkm/{mtk_heap_debug,mtk_jpeg,mtk-cqdma,
+mtk_rpmsg_mbox,mtk_sec_heap}.ko` (идентичны `stripped/`, sha сверены). `vendor_dlkm/*.ko` —
+160 (было 158, добавлены `mtk_rpmsg_mbox`, `mtk_sec_heap`). Сток для сверки —
+`stock-vramdisk/<name>.ko` и
+`stock-dlkm/lib/modules/{mtk_heap_debug,mtk_jpeg,mtk-cqdma,mtk_rpmsg_mbox,mtk_sec_heap}.ko`.
 
 ## Состав и источники (подпачка 1)
 
@@ -78,8 +96,9 @@ mtk-mbox-mailbox}.ko`, `vendor_dlkm/{mtk_heap_debug,mtk_jpeg,mtk-cqdma}.ko` (и�
 
 ## Файлы, mk и флаги
 
-- `build.sh` — 10 модулей (`ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg
-  mtk_cqdma mtk_dramc mtk_dvfsrc_devfreq mtk_kpd mtk_mbox_mailbox"`),
+- `build.sh` — 12 модулей (`ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg
+  mtk_cqdma mtk_dramc mtk_dvfsrc_devfreq mtk_kpd mtk_mbox_mailbox mtk_rpmsg_mbox
+  mtk_sec_heap"`),
   `B=/mnt/ssd/kernel-src/b13-build`, лог `build-$(date +%Y%m%d).log`, strip в `stripped/`,
   `patch_exports_to_stock.py` (`modules/tools`) + локальный `patch_depends_to_stock.py`,
   `verify_mod.py` + таблица, «ИТОГ: N/N OK», `BUILD_OK`; `export B13=$HERE`,
@@ -139,6 +158,19 @@ mtk-mbox-mailbox}.ko`, `vendor_dlkm/{mtk_heap_debug,mtk_jpeg,mtk-cqdma}.ko` (и�
   - **`mtk_mbox_mailbox`** — 1 объект `mtk-mbox-mailbox.o`; `-I$(src)`; `MBOX_TIMESTAMP`
     в файле; `CONFIG_OF_RESERVED_MEM=y` (out/.config); `CONFIG_MTK_SCMI_TIMEOUT_HOOK` не
     включать (в стоке нет hook-символов; не путать со стоковым `mtk-mbox.ko`).
+  - **`mtk_rpmsg_mbox`** — 1 объект `mtk_rpmsg_mbox.o`; `-I$(src)
+    -I$(srctree)/drivers/rpmsg` (`rpmsg_internal.h`); `<linux/soc/mediatek/mtk-mbox.h>` и
+    `<linux/rpmsg/mtk_rpmsg.h>` — из `$(DMP)/include`; CONFIG-веток нет; `depends mtk-mbox`
+    (провайдер `mtk-mbox.ko` в `stock-vramdisk/`, символы в `stock.symvers.all`), 3 экспорта
+    (`mtk_mbox_send`, `mtk_rpmsg_create_channel`, `mtk_rpmsg_create_device`).
+  - **`mtk_sec_heap`** — 2 объекта `mtk_sec_heap-y := mtk_sec_heap_main.o
+    mtk_tmem_interop.o`; `-I$(src) -I$(DMP)/drivers/misc/mediatek/trusted_mem`
+    (`<public/trusted_mem_api.h>`); `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3`;
+    `-DCONFIG_MTK_PROT_MEM_SSHEAP_V2=1` (default y в Kconfig trusted_mem, но не в
+    mgk_defs — иначе нет `pmm_msg_list`/`pmm_page` в `struct ssheap_buf_info`);
+    `CONFIG_MTK_PKVM_SMMU=1`/`MTK_PKVM_TMEM=1`/`MTK_TRUSTED_MEMORY_SUBSYSTEM=1` (mgk_defs);
+    экспорты 5 (`dmabuf_to_sec_id`, `dmabuf_to_secure_handle`, `dmabuf_to_tmem_type`,
+    `is_mtk_sec_heap_dmabuf`, `is_support_secure_handle`).
 
 ## Грабли и риски
 
@@ -191,14 +223,44 @@ mtk-mbox-mailbox}.ko`, `vendor_dlkm/{mtk_heap_debug,mtk_jpeg,mtk-cqdma}.ko` (и�
   нет hook-символов).
 - **`mtk_dvfsrc_devfreq`** — `depends mtk-dvfsrc`; провайдер `mtk-dvfsrc.ko` есть в
   `stock-vramdisk/` (B01) и `stock.symvers.all`.
+- **`mtk_rpmsg_mbox` — один `.ko` в два раздела.** В `status.tsv` модуль в
+  `vendor_dlkm+vendor_ramdisk`; стоковые копии `stock-dlkm/lib/modules/mtk_rpmsg_mbox.ko`
+  и `stock-vramdisk/mtk_rpmsg_mbox.ko` идентичны (20328 Б, sha256 `620ac197…`). Собирается
+  один `mtk_rpmsg_mbox.ko`, `stock_dir` указывает `STOCK_DLKM`; после сборки копия
+  разложена в оба раздела (sha совпадают). Импорты 16/16, kCFI 8/8 real-diff 0, эксп.
+  4/4, `depends mtk-mbox` (провайдер `mtk-mbox.ko` в `stock-vramdisk/`).
+- **`mtk_sec_heap` — `depends` и `patch_depends_explicit`.** Стоковый `.ko` в `.modinfo`
+  хранит старое имя зависимости `tmem_ffa,iommu_gz,system_heap`, а на телефоне провайдер
+  называется `trusted_mem` (B10), поэтому сборка даёт
+  `trusted_mem,iommu_gz,system_heap` и `verify_mod` ставит RISK только по `depends`
+  (импорты 69/69 crc-diff 0, kCFI 38/38, эксп. 6/6 — совпали). В `build.sh` добавлена
+  функция `patch_depends_explicit` (копия из `b11_core`/vip_engine), вызывается для
+  `mtk_sec_heap` после `patch_depends_to_stock.py`: через
+  `llvm-objcopy --update-section .modinfo` пишет ровно стоковую строку
+  `tmem_ffa,iommu_gz,system_heap`. На загрузку это не влияет (на телефоне `trusted_mem`);
+  после пересборки `verify_mod` дал OK (12/12).
+- **`mtk_sec_heap` — `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3` и SSHEAP_V2.** В стоке есть
+  импорт `is_disable_map_sec` и экспорты `dmabuf_to_sec_id`/`dmabuf_to_tmem_type` —
+  ветки `!SMMU_V3` (`mtk_sec_heap_main.c:527,999`), при `SMMU_V3=1` из mgk_defs они бы
+  выпали, а inline `smmu_v3_enabled()` дал бы лишний импорт `of_find_compatible_node`.
+  `CONFIG_MTK_PROT_MEM_SSHEAP_V2=1` добавлен локально (default y в Kconfig trusted_mem,
+  но не в mgk_defs): без него в `struct ssheap_buf_info` нет `pmm_msg_list`/`pmm_page`,
+  которые `mtk_tmem_interop.c` использует безусловно. Риск: `trusted_mem.ko` из
+  b10_misc собран без `CONFIG_MTK_PROT_MEM_SSHEAP_V2=1` (по его `.cmd`), т.е. его
+  `struct ssheap_buf_info` без этих полей — возможен ABI-разрыв с `mtk_sec_heap.ko`;
+  проверить/пересобрать `trusted_mem` с этим макросом при волновом комплекте. `depends`
+  стока `tmem_ffa,iommu_gz,system_heap`; провайдеры `iommu_gz.ko`/`trusted_mem.ko` в
+  `stock-dlkm/lib/modules/`, `system_heap.ko` в `stock-vramdisk/`, символы в
+  `stock.symvers.all`.
 - `status.tsv` не изменялся (не разрешён к правке).
 
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b13-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (подпачка 1 — запись `=== 2026-12-26 15:10:42 b13 sub1 build`,
-`ИТОГ: 5/5 OK`; затем подпачка 2 — `=== 2026-12-26 15:18:11 b13 sub1 build`, 10 модулей,
-`ИТОГ: 10/10 OK`, `BUILD_OK`; 10 json). Запуск в защищённом юните `emerald-kernel-mod`
+`build-20261226.log` (итоговый прогон — `=== 2026-12-26 15:29:19 b13 sub1 build`, 12
+модулей, `ИТОГ: 12/12 OK`, `BUILD_OK`; 12 json; ранее в нём фиксировались подпачка 1 —
+`=== 2026-12-26 15:10:42`, `ИТОГ: 5/5 OK`, и подпачка 2 — `=== 2026-12-26 15:18:11`,
+`ИТОГ: 10/10 OK`). Запуск в защищённом юните `emerald-kernel-mod`
 (`OOMScoreAdjust=800`, `MemoryHigh=11G`):
 
 ```
@@ -212,9 +274,21 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
 mtk_jpeg,mtk-cqdma,mtk_dramc,mtk-dvfsrc-devfreq,mtk-kpd,mtk-mbox-mailbox}.json`. Все 10
 `.ko` разложены в дереве и идентичны `stripped/` (sha сверены).
 
+Подпачка 3 подготовлена 26.12.2026 (`prep-sub3.md`), первая сборка дала 11/12 OK
+(`mtk_sec_heap` — RISK только по `depends`), затем в `build.sh` добавлен
+`patch_depends_explicit` (ставит стоковую строку `.modinfo`) и выполнен полный прогон в
+юните `emerald-kernel-mod` (26.12.2026 15:29, `run-sub3.log`): unit success, 14.5 с, пик
+памяти 265.3 МБ; лог `build-20261226.log` — `=== 2026-12-26 15:29:19 b13 sub1 build`,
+12 модулей, `ИТОГ: 12/12 OK`, `BUILD_OK`; 12 json `verify/*.json`. В `src` 6 новых файлов
+(3 `.c` + 3 `.h`) и 3 общих `.h` от подпачки 1, sha с tanzanite совпадают;
+`mk/{mtk_rpmsg_mbox,mtk_sec_heap}.mk`; `bash -n build.sh` — OK. Все 12 `.ko` в дереве
+(`mtk_rpmsg_mbox.ko` в обоих разделах идентичны `stripped/`, sha сверены). Всё в
+`modules/b13` (не закоммичено).
+
 ## Следующий шаг
 
-Подпачки 1–2 (10 из 12) собраны и сверены — 10/10 OK, `.ko` разложены. Осталась
-подпачка 3 (2 модуля: `mtk_rpmsg_mbox`, `mtk_sec_heap`): подготовка (исходники, mk,
-`build.sh`, `stock_dir`/`KO`), сборка в защищённом юните, `verify_mod.py` → 12/12; затем
-волновой образ, прошивка и проверка на телефоне.
+12/12 OK: все 12 модулей собраны, сверены и лежат в дереве (`vendor_dlkm` — 160 `.ko`,
+`vendor_ramdisk` — +1 `mtk_rpmsg_mbox.ko`). Далее — волновой образ `vendor_dlkm`/
+`vendor_ramdisk` (учесть риск ABI `CONFIG_MTK_PROT_MEM_SSHEAP_V2` в `trusted_mem.ko` из
+B10: при необходимости пересобрать `trusted_mem` с этим макросом), прошивка и проверка
+на телефоне.

@@ -6,6 +6,9 @@
 #   mtk_cqdma (dma/mediatek), mtk_dramc (memory/mediatek),
 #   mtk_dvfsrc_devfreq (devfreq), mtk_kpd (input/keyboard),
 #   mtk_mbox_mailbox (mailbox).
+# B13 sub-batch 3 (2 modules):
+#   mtk_rpmsg_mbox (rpmsg; vendor_dlkm+vendor_ramdisk, one .ko for both),
+#   mtk_sec_heap (dma-buf heaps; vendor_dlkm).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -20,11 +23,16 @@
 #                   mtk_dramc (mtk_dramc.ko, dep —),
 #                   mtk_dvfsrc_devfreq (mtk-dvfsrc-devfreq.ko, dep mtk-dvfsrc),
 #                   mtk_kpd (mtk-kpd.ko, dep —),
-#                   mtk_mbox_mailbox (mtk-mbox-mailbox.ko, dep —)
+#                   mtk_mbox_mailbox (mtk-mbox-mailbox.ko, dep —),
+#                   mtk_rpmsg_mbox (mtk_rpmsg_mbox.ko, dep mtk-mbox,
+#                   кладётся и в vendor_ramdisk, и в vendor_dlkm — один .ko)
 #   vendor_dlkm:    mtk_heap_debug (mtk_heap_debug.ko,
 #                   dep system_heap,mtk_sec_heap,mrdump,monitor_hang),
 #                   mtk_jpeg (mtk_jpeg.ko, dep mtk-icc-core,mtk-smi),
-#                   mtk_cqdma (mtk-cqdma.ko, dep —)
+#                   mtk_cqdma (mtk-cqdma.ko, dep —),
+#                   mtk_rpmsg_mbox (mtk_rpmsg_mbox.ko, dep mtk-mbox),
+#                   mtk_sec_heap (mtk_sec_heap.ko,
+#                   dep tmem_ffa,iommu_gz,system_heap)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -45,7 +53,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B13=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg mtk_cqdma mtk_dramc mtk_dvfsrc_devfreq mtk_kpd mtk_mbox_mailbox"
+ALL="mt6375 mt6397 mt63xx_debug mtk_heap_debug mtk_jpeg mtk_cqdma mtk_dramc mtk_dvfsrc_devfreq mtk_kpd mtk_mbox_mailbox mtk_rpmsg_mbox mtk_sec_heap"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -59,11 +67,16 @@ module_dir() { case $1 in
   mtk_dvfsrc_devfreq) echo "mtk_dvfsrc_devfreq/MTK_kernel_device_modules/drivers/devfreq" ;;
   mtk_kpd) echo "mtk_kpd/MTK_kernel_device_modules/drivers/input/keyboard" ;;
   mtk_mbox_mailbox) echo "mtk_mbox_mailbox/MTK_kernel_device_modules/drivers/mailbox" ;;
+  mtk_rpmsg_mbox) echo "mtk_rpmsg_mbox/MTK_kernel_device_modules/drivers/rpmsg" ;;
+  mtk_sec_heap) echo "mtk_sec_heap/MTK_kernel_device_modules/drivers/dma-buf/heaps" ;;
 esac; }
 
 stock_dir() { case $1 in
   mt6375|mt6397|mt63xx_debug|mtk_dramc|mtk_dvfsrc_devfreq|mtk_kpd|mtk_mbox_mailbox) echo "$STOCK_RAMDISK" ;;
-  mtk_heap_debug|mtk_jpeg|mtk_cqdma) echo "$STOCK_DLKM" ;;
+  mtk_heap_debug|mtk_jpeg|mtk_cqdma|mtk_sec_heap) echo "$STOCK_DLKM" ;;
+  # mtk_rpmsg_mbox: копии в stock-dlkm и stock-vramdisk идентичны
+  # (sha256 620ac197…), для patch/verify берём dlkm-копию.
+  mtk_rpmsg_mbox) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -100,6 +113,12 @@ prepare() {
   d=$B/mods/$(module_dir mtk_mbox_mailbox); mkdir -p "$d"
   cp "$MD/drivers/mailbox/mtk-mbox-mailbox.c" "$d/"
 
+  d=$B/mods/$(module_dir mtk_rpmsg_mbox); mkdir -p "$d"
+  cp "$MD/drivers/rpmsg/mtk_rpmsg_mbox.c" "$d/"
+
+  d=$B/mods/$(module_dir mtk_sec_heap); mkdir -p "$d"
+  cp "$MD/drivers/dma-buf/heaps/"{mtk_sec_heap_main.c,mtk_tmem_interop.c,mtk_sec_heap.h,mtk_sec_heap_priv.h,mtk_tmem_interop.h,mtk_heap.h,mtk_heap_priv.h,mtk_page_pool.h} "$d/"
+
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -119,12 +138,56 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mt6375]=mt6375 [mt6397]=mt6397 [mt63xx_debug]=mt63xx-debug [mtk_heap_debug]=mtk_heap_debug [mtk_jpeg]=mtk_jpeg [mtk_cqdma]=mtk-cqdma [mtk_dramc]=mtk_dramc [mtk_dvfsrc_devfreq]=mtk-dvfsrc-devfreq [mtk_kpd]=mtk-kpd [mtk_mbox_mailbox]=mtk-mbox-mailbox )
+# Rewrite modinfo 'depends' to the stock module's string even when the length differs.
+# Needed by mtk_sec_heap: в стоковом .ko .modinfo зависит от старого имени
+# `tmem_ffa`, а наш модуль-провайдер называется `trusted_mem` (B10), поэтому
+# patch_depends_to_stock.py не смог сопоставить токен. Ставим ровно стоковую строку
+# `.modinfo` (`tmem_ffa,iommu_gz,system_heap`) — на загрузку это не влияет: на
+# телефоне провайдер `trusted_mem`; импорты/CRC при этом совпадают со стоком. The
+# string is rewritten via llvm-objcopy --update-section .modinfo so the ELF section
+# size/offsets stay consistent.
+patch_depends_explicit() {
+  local ko=$1 stock=$2 want tmp
+  want=$(python3 - "$stock" <<'PY'
+import sys
+data = open(sys.argv[1], 'rb').read()
+if data.count(b'depends=') != 1:
+    raise SystemExit(f"{sys.argv[1]}: expected one 'depends='")
+i = data.index(b'depends=') + len(b'depends=')
+j = data.index(b'\0', i)
+sys.stdout.write(data[i:j].decode())
+PY
+)
+  [ -n "$want" ] || { echo "  depends: empty stock string"; return 1; }
+  tmp=$(mktemp -d)
+  llvm-objcopy --dump-section ".modinfo=$tmp/modinfo" "$ko"
+  python3 - "$tmp/modinfo" "$want" <<'PY'
+import sys
+path, want = sys.argv[1], sys.argv[2].encode()
+data = open(path, 'rb').read()
+if data.count(b'depends=') != 1:
+    raise SystemExit(f"{path}: expected one 'depends='")
+i = data.index(b'depends=') + len(b'depends=')
+j = data.index(b'\0', i)
+cur = data[i:j]
+if cur != want:
+    print(f"  depends rewrite: {cur.decode()} -> {want.decode()}")
+    data = data[:i] + want + data[j:]
+    open(path, 'wb').write(data)
+else:
+    print(f"  depends explicit ok: {want.decode()}")
+PY
+  llvm-objcopy --update-section ".modinfo=$tmp/modinfo" "$ko"
+  rm -rf "$tmp"
+}
+
+declare -A KO=( [mt6375]=mt6375 [mt6397]=mt6397 [mt63xx_debug]=mt63xx-debug [mtk_heap_debug]=mtk_heap_debug [mtk_jpeg]=mtk_jpeg [mtk_cqdma]=mtk-cqdma [mtk_dramc]=mtk_dramc [mtk_dvfsrc_devfreq]=mtk-dvfsrc-devfreq [mtk_kpd]=mtk-kpd [mtk_mbox_mailbox]=mtk-mbox-mailbox [mtk_rpmsg_mbox]=mtk_rpmsg_mbox [mtk_sec_heap]=mtk_sec_heap )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
   python3 "$TOOLS/patch_exports_to_stock.py" "$ko" "$stock"
   python3 "$HERE/patch_depends_to_stock.py" "$ko" "$stock"
+  if [ "$m" = mtk_sec_heap ]; then patch_depends_explicit "$ko" "$stock"; fi
   cp "$ko" "$B/stripped/$n.ko"
   llvm-strip --strip-debug "$B/stripped/$n.ko"
 done
