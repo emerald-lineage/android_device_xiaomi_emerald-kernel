@@ -1,18 +1,19 @@
-# b06_misc — волна B06 (mtk-misc): подпачки 1–2, 10 из 12 модулей из исходников (26.12)
+# b06_misc — волна B06 (mtk-misc): все 12 модулей из исходников (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1:** `mi_rmap_efficiency` (vendor_dlkm); `miev`, `mkp`,
 `mm-monitor-platform-mt6789` (модуль `mm_monitor_platform_mt6789`), `mmprofile` (vendor_ramdisk).
 **Подпачка 2:** `mtk_bp_thl`, `mtk_battery_oc_throttling`, `mtk_apu_power_throttling`
-(vendor_dlkm); `mrdump`, `monitor_hang` (vendor_ramdisk). Стоковые `.ko` для сверки —
-`stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог назван `b06_misc`, а стенд —
-`/mnt/ssd/kernel-src/b06-misc-build/`: `modules/b06/`, `b06-build/` заняты волной B06
-clock/pwrap/pmic (25.12).
+(vendor_dlkm); `mrdump`, `monitor_hang` (vendor_ramdisk).
+**Подпачка 3:** `mtk_cm_ipi_legacy_v1`, `mtk_cm_mgr_legacy_v1` (vendor_dlkm).
+Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог назван
+`b06_misc`, а стенд — `/mnt/ssd/kernel-src/b06-misc-build/`: `modules/b06/`, `b06-build/`
+заняты волной B06 clock/pwrap/pmic (25.12).
 
-**Подпачки 1–2 (10 модулей) собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены (`verify_mod.py`
-10/10 OK), лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); подпачка 1 — коммит `85067f7`.
-На телефон не прошивались. Остались 2 модуля batch B06 — подпачка 3 (все `source`):
-`mtk_cm_ipi_legacy_v1`, `mtk_cm_mgr_legacy_v1`.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK),
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); подпачка 1 — коммит `85067f7`,
+подпачки 1–2 — `c705d70`. **На телефон НЕ прошивались** — тестовый образ (`vendor_boot` +
+`vendor_dlkm`), бэкап, ревью `install`, прошивка и телефонная проверка — следующий шаг.
 
 ## Состав
 
@@ -28,15 +29,17 @@ clock/pwrap/pmic (25.12).
 | `mtk_bp_thl` | 2 | vendor_dlkm | tanzanite `drivers/misc/mediatek/power_throttling/mtk_bp_thl.c` (+ `.h`, `mtk_md_power_throttling.h`) | 49072 / `e3e41084440a0a6ff6563f30778ca39f05807985d55681e6abbef46c6363304d` | OK: 40/40, 23/24 (0), 3/3, `ccci_md_all` |
 | `mtk_battery_oc_throttling` | 2 | vendor_dlkm | tanzanite `.../power_throttling/mtk_battery_oc_throttling.c` (+ `.h`) | 47984 / `cae804f66a7726009d448cf3e8632629ec8b8b1c34fce57f1e7d909493541f62` | OK: 39/39, 23/23 (0), 3/3, — |
 | `mtk_apu_power_throttling` | 2 | vendor_dlkm | tanzanite `.../power_throttling/mtk_apu_power_throttling.c` (+ `.h`) | 25400 / `d5f222318e946a4b7efd8205608421e34a6e02ce32b6ed4fbe90966bf2bc13d4` | OK: 17/17, 11/11 (0), 3/3, `mtk_low_battery_throttling,mtk_battery_oc_throttling,mtk_bp_thl` |
+| `mtk_cm_ipi_legacy_v1` | 3 | vendor_dlkm | tanzanite `drivers/misc/mediatek/cm_mgr_legacy_v1/mtk_cm_ipi.c` (+ `mtk_cm_ipi.h`) | 15704 / `9adec7f551dff04fbdf9095e450e28e3705357c5a50539709fb201c559000976` | OK: 5/5, 5/5 (0), 5/5, `tinysys-scmi` |
+| `mtk_cm_mgr_legacy_v1` | 3 | vendor_dlkm | tanzanite `.../cm_mgr_legacy_v1/mtk_cm_mgr_common.c` (+ `mtk_cm_mgr_common.h`) | 74176 / `bd719c8f884f085eb8718648db0d1c8700118cf006eb5135b4de7cc8ce7ebf39` | OK: 38/38, 44/44 (0), 42/42, `mtk_cm_ipi_legacy_v1,mtk_disp_notify` |
 
-**10/10 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
-(`patch_exports_to_stock.py`: 0 CRC пропатчено у всех 10 — экспортные CRC уже равны стоку),
-`depends` и modinfo совпадают со стоком. «+N лок.» — локальные функции built, которых нет в
-стоке (инлайнинг/версия компилятора), real-diff 0: `mkp` +2 (`do_policy_action_warning`,
-`get_reserved_memory`), `mmprofile` +3 (`mmprofile_force_start`, `mmprofile_remote_start`,
-`process_dbg_cmd`; в стоке локальная `mmprofile_register_static_events`), `mrdump` +4
-(`aee_rr_show_in_log`, `mrdump_cblock_update`, `print_pstate`, `show_kaslr`); у `mtk_bp_thl`
-в стоке локальная `parse_md_setting`.
+**12/12 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+(`patch_exports_to_stock.py`: `mtk_cm_mgr_legacy_v1` 2 — `cm_mgr_check_dts_setting`,
+`cm_mgr_set_pdev`; остальные 0), `depends` и modinfo совпадают со стоком. «+N лок.» — локальные
+функции built, которых нет в стоке (инлайнинг/версия компилятора), real-diff 0: `mkp` +2
+(`do_policy_action_warning`, `get_reserved_memory`), `mmprofile` +3 (`mmprofile_force_start`,
+`mmprofile_remote_start`, `process_dbg_cmd`; в стоке локальная `mmprofile_register_static_events`),
+`mrdump` +4 (`aee_rr_show_in_log`, `mrdump_cblock_update`, `print_pstate`, `show_kaslr`); в
+стоке локальная `parse_md_setting` у `mtk_bp_thl`.
 
 ## Отличия конфигурации и грабли
 
@@ -93,11 +96,24 @@ clock/pwrap/pmic (25.12).
   `register_low_battery_notify`/`register_battery_oc_notify`/`register_bp_thl_notify`) →
   `depends: mtk_low_battery_throttling,mtk_battery_oc_throttling,mtk_bp_thl`;
   `mtk_low_battery_throttling` не собирается (стоковый, волна B07).
-- `power_throttling/` скопирован целиком (3 модуля собираются из разных `.c` одного каталога);
-  в shadow каждый модуль получает копию в `mods/<модуль>/drivers/misc/mediatek/power_throttling/`.
+- **`mtk_cm_ipi_legacy_v1`**, **`mtk_cm_mgr_legacy_v1`** — оба из каталога донора
+  `drivers/misc/mediatek/cm_mgr_legacy_v1/` (скопирован целиком; в shadow у каждого модуля своя
+  копия). `mtk_cm_ipi_legacy_v1-y := mtk_cm_ipi.o`, include `-I$(src)`, `cm_mgr_legacy_v1`,
+  `tinysys_scmi` (`<tinysys-scmi.h>` + `protocol.h`), `depends: tinysys-scmi`. `mtk_cm_mgr_legacy_v1-y
+  := mtk_cm_mgr_common.o`, include `-I$(src)`, `cm_mgr_legacy_v1`, `mediatek_v2`
+  (`mtk_disp_notify.h`), `tinysys_scmi`, `include/mt-plat` (`dvfsrc-exp.h`; `<mtk_dvfsrc.h>`,
+  `<dramc.h>` — из `$DMP/include`, common.mk). `-Wall -Werror` из BUILD.bazel НЕ добавлялись
+  (в WARN волны `-Wno-error`). CONFIG уже в `mgk_defs.mk`: `CONFIG_MTK_CM_IPI=1` (ветка CM_IPI:
+  импорты `cm_ipi_init`/`cm_get_ipi_enable`/`cm_mgr_to_sspm_command`, как в стоке; ветки
+  `USE_CM_MGR_AT_SSPM`/`TINYSYS_SSPM_V1/V2`/`sspm_ipi*.h` не компилируются), `CONFIG_MTK_DVFSRC=1`,
+  `CONFIG_MTK_DRAMC=1`; `CONFIG_MTK_CM_MGR_MT6877` не задан (как в defconfig, только неиспользуемый
+  enum). `mtk_cm_mgr_mt6789` в B06 не входит.
+- `power_throttling/` и `cm_mgr_legacy_v1/` скопированы целиком (несколько модулей из разных `.c`
+  одного каталога); в shadow каждый модуль получает копию в `mods/<модуль>/drivers/misc/mediatek/...`.
 - `common.mk` — копия b05_misc с `include $(B06)/mgk_defs.mk`; `mgk_defs.mk` — из b05_misc
   (конфиг 2.27). `src/` — снимок `drivers/misc/mediatek/{mi_rmap_efficiency,mkp,mm_monitor,mmp,
-  monitor_hang,power_throttling,aee/mrdump}`, `drivers/misc/xiaomi/miev`, `include/miev/mievent.h`.
+  monitor_hang,power_throttling,aee/mrdump,cm_mgr_legacy_v1}`, `drivers/misc/xiaomi/miev`,
+  `include/miev/mievent.h`.
 
 ## Сборка
 
@@ -110,10 +126,10 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
 Юнит `emerald-kernel-mod`, clang r547379, `out/.config` 2.27 (6.12.30), `stock.symvers.all`.
 Стенд — `/mnt/ssd/kernel-src/b06-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), выходы —
 `b06-misc-build/stripped/*.ko`, лог — `b06-misc-build/build-YYYYMMDD.log` (последний:
-`build-20261226.log`, `BUILD_OK`, `ИТОГ: 10/10 OK`, 10 модулей подпачек 1–2; выборочно —
-`build.sh mrdump monitor_hang`). `build.sh` после strip сам запускает `verify_mod.py --json`
-по каждому `.ko`, печатает таблицу «модуль: OK/RISK/FAIL (имп. / kCFI / эксп. / depends)» и
-строку `ИТОГ: N/N OK`.
+`build-20261226.log`, `BUILD_OK`, `ИТОГ: 12/12 OK`, все 12 модулей подпачек 1–3; выборочно —
+`build.sh mrdump mtk_cm_ipi_legacy_v1`). `build.sh` после strip сам запускает
+`verify_mod.py --json` по каждому `.ko`, печатает таблицу «модуль: OK/RISK/FAIL
+(имп. / kCFI / эксп. / depends)» и строку `ИТОГ: N/N OK`.
 
 ## Проверка
 

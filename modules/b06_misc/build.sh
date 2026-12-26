@@ -4,6 +4,7 @@
 # Batch 1 (5 of 12): mi_rmap_efficiency, miev, mkp, mm_monitor_platform_mt6789, mmprofile.
 # Batch 2 (5 of 12): mrdump, monitor_hang, mtk_bp_thl, mtk_battery_oc_throttling,
 #   mtk_apu_power_throttling.
+# Batch 3 (2 of 12): mtk_cm_ipi_legacy_v1, mtk_cm_mgr_legacy_v1.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -12,7 +13,7 @@
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b06-misc-build):
 #   vendor_dlkm: mi_rmap_efficiency, mtk_bp_thl, mtk_battery_oc_throttling,
-#     mtk_apu_power_throttling
+#     mtk_apu_power_throttling, mtk_cm_ipi_legacy_v1, mtk_cm_mgr_legacy_v1
 #   vendor_ramdisk: miev, mkp, mm-monitor-platform-mt6789, mmprofile, mrdump, monitor_hang
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,7 +35,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B06=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mi_rmap_efficiency miev mkp mm_monitor_platform_mt6789 mmprofile mrdump monitor_hang mtk_bp_thl mtk_battery_oc_throttling mtk_apu_power_throttling"
+ALL="mi_rmap_efficiency miev mkp mm_monitor_platform_mt6789 mmprofile mrdump monitor_hang mtk_bp_thl mtk_battery_oc_throttling mtk_apu_power_throttling mtk_cm_ipi_legacy_v1 mtk_cm_mgr_legacy_v1"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -46,6 +47,7 @@ module_dir() { case $1 in
   mrdump) echo "mrdump/drivers/misc/mediatek/aee/mrdump" ;;
   monitor_hang) echo "monitor_hang/drivers/misc/mediatek/monitor_hang" ;;
   mtk_bp_thl|mtk_battery_oc_throttling|mtk_apu_power_throttling) echo "$1/drivers/misc/mediatek/power_throttling" ;;
+  mtk_cm_ipi_legacy_v1|mtk_cm_mgr_legacy_v1) echo "$1/drivers/misc/mediatek/cm_mgr_legacy_v1" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -57,10 +59,11 @@ src_subtree() { case $1 in
   mrdump) echo drivers/misc/mediatek/aee/mrdump ;;
   monitor_hang) echo drivers/misc/mediatek/monitor_hang ;;
   mtk_bp_thl|mtk_battery_oc_throttling|mtk_apu_power_throttling) echo drivers/misc/mediatek/power_throttling ;;
+  mtk_cm_ipi_legacy_v1|mtk_cm_mgr_legacy_v1) echo drivers/misc/mediatek/cm_mgr_legacy_v1 ;;
 esac; }
 
 stock_dir() { case $1 in
-  mi_rmap_efficiency|mtk_bp_thl|mtk_battery_oc_throttling|mtk_apu_power_throttling) echo "$STOCK_DLKM" ;;
+  mi_rmap_efficiency|mtk_bp_thl|mtk_battery_oc_throttling|mtk_apu_power_throttling|mtk_cm_ipi_legacy_v1|mtk_cm_mgr_legacy_v1) echo "$STOCK_DLKM" ;;
   *) echo "$STOCK_RAMDISK" ;;
 esac; }
 
@@ -88,7 +91,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mi_rmap_efficiency]=mi_rmap_efficiency [miev]=miev [mkp]=mkp [mm_monitor_platform_mt6789]=mm-monitor-platform-mt6789 [mmprofile]=mmprofile [mrdump]=mrdump [monitor_hang]=monitor_hang [mtk_bp_thl]=mtk_bp_thl [mtk_battery_oc_throttling]=mtk_battery_oc_throttling [mtk_apu_power_throttling]=mtk_apu_power_throttling )
+declare -A KO=( [mi_rmap_efficiency]=mi_rmap_efficiency [miev]=miev [mkp]=mkp [mm_monitor_platform_mt6789]=mm-monitor-platform-mt6789 [mmprofile]=mmprofile [mrdump]=mrdump [monitor_hang]=monitor_hang [mtk_bp_thl]=mtk_bp_thl [mtk_battery_oc_throttling]=mtk_battery_oc_throttling [mtk_apu_power_throttling]=mtk_apu_power_throttling [mtk_cm_ipi_legacy_v1]=mtk_cm_ipi_legacy_v1 [mtk_cm_mgr_legacy_v1]=mtk_cm_mgr_legacy_v1 )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
