@@ -1,4 +1,4 @@
-# b08_misc — волна B08 (mtk-misc): все 12 модулей из исходников — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b08_misc — волна B08 (mtk-misc): все 12 модулей из исходников — прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_dlkm** — `mtk_lpm_plat_v1_legacy`
@@ -17,10 +17,11 @@
 `b08_misc`, а стенд — `/mnt/ssd/kernel-src/b08-misc-build/`: `modules/b08/`, `b08-build/`,
 `b08-image/` заняты волной B08 USB/UFS (25.12).
 
-**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK)
-и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** —
-тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и
-телефонная проверка — следующий шаг.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK),
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`) и **прошиты/проверены на телефоне**
+26.12 (12/12 `Live`, Enforcing, слот `_a`); коммиты `a30b558` (подпачка 1), `e754eaf`
+(подпачка 2), `78bdde0` (подпачка 3), все `port: adapt mtk-misc modules (batch B08)`.
+В `status.tsv` все 12 → `tested`.
 
 ## Состав (все 12 модулей)
 
@@ -132,6 +133,40 @@
 `mtk_mmdvfs_debug`, 2 у `mtk_qos`), `patch_depends_to_stock.py` (порядок зависит совпал у
 всех 12). Первая сборка 11/12: `mtk_perf_common` падал на modpost `is_wl_support
 undefined` — исправлено `-UCONFIG_MTK_GEARLESS_SUPPORT` (подготовка подпачки —
-`/mnt/ssd/kernel-src/b08-misc-build/prep-sub3.md`). Статус: все 12 собраны, сверены,
-в дереве; НЕ прошиты; в `status.tsv`
-12 строк B08 — `verified` (правит оркестратор).
+`/mnt/ssd/kernel-src/b08-misc-build/prep-sub3.md`).
+
+## Проверка на телефоне (26.12, ~11:37, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12: `vendor_boot_a` = `53d21467f6fb9cc9261683e46c926d0afa7c21f57d51bafb9d8635aa218c265c`
+(67 108 864 Б) из bootloader; `vendor_dlkm_a` = `0df80d449aa1ba0037c7cc1e081132d690d460421a055320f25c79c1df2540fc`
+(47 595 520 Б) из fastbootd с `resize-logical-partition vendor_dlkm_a 47595520` (раздел вырос
+47 050 752 → 47 595 520; образы и скрипты — `/mnt/ssd/kernel-src/b08-misc-image/`).
+Бэкап/откат B07 — `/mnt/hdd/emerald-backups/kit-20261226-b08/` (`vendor_boot_a-b07-base.img`
+`e801cdcf…`, `vendor_dlkm_a-b07-base.img` `b60c6c0e…`, `SHASUMS.txt`, `README.txt`; откат —
+`vendor_boot_a` из bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 47050752).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 `Live`**; 36 модулей
+  B05/B06/B07 тоже Live (48/48, без MISSING).
+- initcall `returned 0` у 9 модулей (`mtk_printk_ctrl`, `mtk_mm_monitor_controller`, `mtk_qos`
+  (probe done enable=1), `mtk_mdpm`, `mtk_pbm`, `mtk_md_power_throttling`, `mtk_pwm`,
+  `mtk_lpm_plat_v1_legacy`, `mtk_perf_common`); без своего `module_init` 3 библиотечных
+  (`mtk_mmdebug_vcp_stub`, `mtk_mmdvfs_debug` — holders `mtk_dvfsrc_helper`,
+  `mediatek_drm_v1`, `mmqos_common`, `mtk_mmdvfs_ftrace`) — Live, как в стоке.
+- sha256 7 `.ko` в `/vendor_dlkm/lib/modules` совпали со сборкой (`sha256sum -c` OK);
+  5 ramdisk-модулей Live (файлы на устройстве не смонтированы; `vendor_boot_a` = sha
+  образа B08, cpio проверен до прошивки).
+- Узлы: `/proc/{mtprintk,pbm,mmqos,mtk_freq_qos,mtk_lpm,perfmgr,perfmgr_powerhal,
+  perfmgr_touch_boost,touch_boost,mmprofile}`; `/sys/class/pwm/pwmchip0`;
+  `/sys/class/video4linux/{video0,video1,video2}`; `/sys/module` все 12; params
+  (`mtk_mmdvfs_debug`: `ap_set_rate force_step ftrace vote_step`; `mtk_mm_monitor_controller`:
+  `mmmc_log`, `mtk_mmmc_dump`, …; `mtk_printk_ctrl`: `disable_uart`; `mtk_perf_common`:
+  `enable_timer`).
+- dmesg: без kCFI/Oops/BUG/hung task (5 WARNING/5 Call trace/4 taint — как на B06/B07);
+  `md get_temp_thresholds failed` и `mtk_mmdvfs_debug_release_step0: without fp` — те же,
+  что в B06/B07; FATAL 0, ANR 0; AVC 90 (B07 97, те же классы), dmesg avc 35; dropbox новых
+  после 11:16:28 нет; thermal 0, батарея 100 % (30,2 °C). Регрессов нет, откат не нужен.
+  Логи — `~/projects/emerald-build/logs/phone/2026-12-26-1137-b08-misc-test/`
+  (`summary.txt` и полные `dmesg.txt`, `logcat.txt`, `module-sha-dlkm.txt`,
+  `partitions.txt`, `nodes.txt`).
+- `status.tsv`: все 12 → `tested`; отчёт —
+  `~/projects/emerald-buildnotes/reports/task-B08-mtk-misc-wave.md`.
