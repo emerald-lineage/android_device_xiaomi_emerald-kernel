@@ -1,6 +1,9 @@
 #!/bin/bash
-# B12 other (группа other, 12 модулей) sub-batch 1 (5 modules):
-#   libarc4, binder_prio, mi_wmark, i2c_mt65xx, mediatek_cpufreq_hw.
+# B12 other (группа other, 12 модулей):
+#   sub-batch 1 (5 modules): libarc4, binder_prio, mi_wmark, i2c_mt65xx,
+#     mediatek_cpufreq_hw (built, 5/5 OK);
+#   sub-batch 2 (4 modules): emi, emi_mpu, haptic, fshaptic_o (prepared,
+#     not built yet; see prep-sub2.md).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -10,10 +13,13 @@
 #     bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b12_other/build.sh
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b12-other-build):
-#   vendor_dlkm:    libarc4 (libarc4.ko, dep —), binder_prio (binder_prio.ko, dep —),
-#                   mi_wmark (mi_wmark.ko, dep —)
-#   vendor_ramdisk: i2c_mt65xx (i2c-mt65xx.ko, dep pinctrl-mtk-common-v2_debug),
-#                   mediatek_cpufreq_hw (mediatek-cpufreq-hw.ko, dep —)
+#   sub1 vendor_dlkm:    libarc4 (libarc4.ko, dep —), binder_prio (binder_prio.ko,
+#                        dep —), mi_wmark (mi_wmark.ko, dep —)
+#   sub1 vendor_ramdisk: i2c_mt65xx (i2c-mt65xx.ko, dep pinctrl-mtk-common-v2_debug),
+#                        mediatek_cpufreq_hw (mediatek-cpufreq-hw.ko, dep —)
+#   sub2 vendor_ramdisk: emi (emi.ko, dep emi-mpu), emi_mpu (emi-mpu.ko, dep aee_aed),
+#                        haptic (haptic.ko, stock dep miev), fshaptic_o (fshaptic_o.ko,
+#                        stock dep miev)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -21,7 +27,7 @@ B=${BUILD:-/mnt/ssd/kernel-src/b12-other-build}
 mkdir -p "$B"
 LOG=${LOG:-$B/build-$(date +%Y%m%d).log}
 exec > >(tee "$LOG") 2>&1
-echo "=== $(date '+%F %T') b12_other sub1 build"
+echo "=== $(date '+%F %T') b12_other sub1+sub2 build"
 OUT=${OUT:-/mnt/ssd/kernel-src/out}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 MKM=${MKM:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_modules}
@@ -35,7 +41,7 @@ export B12=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 XOS=$SRC/Xiaomi_Kernel_OpenSource
-ALL="libarc4 binder_prio mi_wmark i2c_mt65xx mediatek_cpufreq_hw"
+ALL="libarc4 binder_prio mi_wmark i2c_mt65xx mediatek_cpufreq_hw emi emi_mpu haptic fshaptic_o"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -44,11 +50,16 @@ module_dir() { case $1 in
   mi_wmark) echo "mi_wmark/MTK_kernel_device_modules/drivers/staging/mi_wmark" ;;
   i2c_mt65xx) echo "i2c_mt65xx/MTK_kernel_device_modules/drivers/i2c/busses" ;;
   mediatek_cpufreq_hw) echo "mediatek_cpufreq_hw/MTK_kernel_device_modules/drivers/cpufreq" ;;
+  emi) echo "emi/MTK_kernel_device_modules/drivers/memory/mediatek/emi_legacy/emi_legacy_v2" ;;
+  emi_mpu) echo "emi_mpu/MTK_kernel_device_modules/drivers/memory/mediatek/emi_legacy/emi_legacy_v2" ;;
+  haptic) echo "haptic/MTK_kernel_device_modules/drivers/input/haptic_86224" ;;
+  fshaptic_o) echo "fshaptic_o/MTK_kernel_device_modules/drivers/input/fs3xxx_haptic_31" ;;
 esac; }
 
 stock_dir() { case $1 in
   libarc4|binder_prio|mi_wmark) echo "$STOCK_DLKM" ;;
   i2c_mt65xx|mediatek_cpufreq_hw) echo "$STOCK_RAMDISK" ;;
+  emi|emi_mpu|haptic|fshaptic_o) echo "$STOCK_RAMDISK" ;;
 esac; }
 
 prepare() {
@@ -70,6 +81,19 @@ prepare() {
   d=$B/mods/$(module_dir mediatek_cpufreq_hw); mkdir -p "$d"
   cp "$MD/drivers/cpufreq/"{mediatek-cpufreq-hw_main.c,mediatek-cpufreq-hw_fdvfs.c,mediatek-cpufreq-hw_fdvfs.h} "$d/"
 
+  d=$B/mods/$(module_dir emi); mkdir -p "$d"
+  cp "$MD/drivers/memory/mediatek/emi_legacy/emi_legacy_v2/"{emi-cen.c,emi-isu.c,emi-dbg.c} "$d/"
+
+  d=$B/mods/$(module_dir emi_mpu); mkdir -p "$d"
+  cp "$MD/drivers/memory/mediatek/emi_legacy/emi_legacy_v2/mtk-emi-mpu.c" \
+     "$MD/drivers/memory/mediatek/emi_mpu.h" "$d/"
+
+  d=$B/mods/$(module_dir haptic); mkdir -p "$d"
+  cp "$MD/drivers/input/haptic_86224/"{aw_haptic.c,aw8622x.c,aw8624.c,haptic.h,aw8622x.h,aw8622x_reg.h,aw8624.h,aw8624_reg.h,aw8624_params.h,aw8624_config.h} "$d/"
+
+  d=$B/mods/$(module_dir fshaptic_o); mkdir -p "$d"
+  cp "$MD/drivers/input/fs3xxx_haptic_31/"{fshaptic.c,fshaptic3001.c,fshaptic.h,fshaptic3001.h,fshaptic3001_reg.h} "$d/"
+
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -89,7 +113,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [libarc4]=libarc4 [binder_prio]=binder_prio [mi_wmark]=mi_wmark [i2c_mt65xx]=i2c-mt65xx [mediatek_cpufreq_hw]=mediatek-cpufreq-hw )
+declare -A KO=( [libarc4]=libarc4 [binder_prio]=binder_prio [mi_wmark]=mi_wmark [i2c_mt65xx]=i2c-mt65xx [mediatek_cpufreq_hw]=mediatek-cpufreq-hw [emi]=emi [emi_mpu]=emi-mpu [haptic]=haptic [fshaptic_o]=fshaptic_o )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

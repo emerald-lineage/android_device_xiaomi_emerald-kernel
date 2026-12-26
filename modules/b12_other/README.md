@@ -1,4 +1,4 @@
-# b12_other — волна B12 (группа other): подпачка 1 из 3 (5 из 12 модулей) — собрана и сверена
+# b12_other — волна B12 (группа other): подпачки 1–2 (9 из 12 модулей)
 
 Новая волна для batch B12 (группа `other`, 12 модулей). Каталог отдельный от старой
 волны camera/platform/display: `modules/b12` занят ею и не тронут, новая волна —
@@ -10,10 +10,17 @@
 **vendor_ramdisk** — `i2c_mt65xx` (`i2c-mt65xx.ko`, dep `pinctrl-mtk-common-v2_debug`),
 `mediatek_cpufreq_hw` (`mediatek-cpufreq-hw.ko`, dep —).
 
-**Статус: подпачка 1 из 3 (5 из 12 модулей волны B12) собрана и сверена — 5/5 OK
-(`BUILD_OK`, `ИТОГ: 5/5 OK`), `.ko` разложены в дереве (`vendor_dlkm` 3,
-`vendor_ramdisk` 2).** Ожидают подпачки 2–3 и сборка волнового образа; на телефон не
-шито, коммитов нет.
+**Состав подпачки 2 (4 модуля, все vendor_ramdisk):** `emi` (`emi.ko`, dep `emi-mpu`),
+`emi_mpu` (`emi-mpu.ko`, dep `aee_aed`), `haptic` (`haptic.ko`, сток dep `miev`),
+`fshaptic_o` (`fshaptic_o.ko`, сток dep `miev`).
+
+**Статус: подпачки 1–2 из 3 (9 из 12) собраны и сверены — 7/9 OK, 2 RISK (`BUILD_OK`,
+`ИТОГ: 7/9 OK`), `.ko` разложены в дереве (`vendor_dlkm` 3, `vendor_ramdisk` 6).
+Подпачка 1 — 5/5 OK. Подпачка 2: `emi` OK, `emi_mpu` OK, `haptic`/`fshaptic_o` —
+RISK только из-за отсутствующей в открытых исходниках miev-инструментации
+(`cdev_tevent_*`, `depends` `miev`), функциональной разницы в драйвере нет; на
+подтверждение ревьюера. Ожидают подпачка 3 (3 модуля: `mcDrvModule`, `mitee`,
+`mi_memory`) и сборка волнового образа; на телефон не шито, коммитов нет.**
 
 ## Состав (подпачка 1)
 
@@ -36,10 +43,86 @@
 (`mtk_i2c_clock_disable_ex`, `mtk_i2c_clock_enable_ex`, `scp_wake_release`,
 `scp_wake_request`). `patch_depends_to_stock.py`: порядок совпал у всех 5.
 
+## Подпачка 2 (4 модуля vendor_ramdisk) — собрана и сверена (2 OK, 2 RISK)
+
+Сборка в юните `emerald-kernel-mod` (`OOMScoreAdjust=800`, `MemoryHigh=11G`), лог
+`build-20261226.log`: `BUILD_OK`, `ИТОГ: 7/9 OK` по волне (9 модулей). Все 4 `.ko`
+разложены в `vendor_ramdisk/` (идентичны `stripped/`). Подготовка, маппинг и
+обоснование флагов — `/mnt/ssd/kernel-src/b12-other-build/prep-sub2.md`.
+
+| Модуль | Раздел | stripped .ko | размер (сток) | sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) | вердикт |
+|---|---|---|---|---|---|---|
+| `emi` | vendor_ramdisk | `emi.ko` | 49968 (52040) | `969eb7e05efc120f4ef9596ececd130b0b9c3f1ba385e3f96c65d7e505dda659` | 39/39, 21/21 real-diff 0, 5/5, `emi-mpu` | **OK** |
+| `emi_mpu` | vendor_ramdisk | `emi-mpu.ko` | 45232 (45784) | `794bebd8151ce1b4f2d133e38803b17e3c318821b28750c313c8ceba0269825a` | 38/38, 23/23 real-diff 0, 18/18, `aee_aed` | **OK** |
+| `haptic` | vendor_ramdisk | `haptic.ko` | 303136 (300312) | `1ec996db70dff2c43f2cbcc7d3006e790009eb3f4849002f0e329445f9baa245` | имп. 98/103 (crc-diff 0, missing 5 = `cdev_tevent_*`), kCFI 211/212 real-diff 0, 0/0, `''` vs сток `miev` | **RISK** |
+| `fshaptic_o` | vendor_ramdisk | `fshaptic_o.ko` | 293520 (292032) | `75af14f1d854bb7ef440523ae5431f7988387d88e24b5d6aba43f5b8e317274d` | имп. 88/93 (crc-diff 0, missing 5 = `cdev_tevent_*`), kCFI 131/132 real-diff 0, 0/0, `''` vs сток `miev` | **RISK** |
+
+- **`emi`** — OK: импорты 39/39 (CRC равны стоку), kCFI 21/21 real-diff 0, экспорты
+  5/5, `depends` `emi-mpu` совпадает; `patch_exports_to_stock.py` — 0 CRC.
+- **`emi_mpu`** — OK: импорты 38/38, kCFI 23/23 real-diff 0, экспорты 18/18 (17
+  перечисленных в prep-sub2 + `global_emi_mpu`; CRC равны стоку), `depends` `aee_aed`
+  совпадает; `patch_exports_to_stock.py` — 0 CRC.
+- **`haptic` / `fshaptic_o` — RISK (объяснённый, на подтверждение ревьюера).** Все
+  общие импорты и их CRC совпадают полностью (98/98 и 88/88, crc-diff 0); отличается
+  только отсутствующая в открытых исходниках tanzanite/emerald510 miev-инструментация
+  — 5 вызовов логирования событий `cdev_tevent_{alloc,add_str,add_int,write,destroy}`
+  (провайдер `miev`), из-за чего `depends` пуст вместо стокового `miev`. kCFI
+  real-diff 0 (общие функции 211/212 и 131/132; остальные отличия — перестановка
+  функций/опкодов и версии `FOURSEMI_DRIVER_VERSION` v1.0.67 vs v1.0.64).
+  Функциональной разницы в драйвере нет. `patch_depends_to_stock.py` `depends` не
+  патчил (набор отличается).
+
+Источники — tanzanite 6.12, `src/MTK_kernel_device_modules/...`:
+
+| Модуль | Раздел | KO | сток (размер, sha256) | src_subtree | mk / объекты / флаги |
+|---|---|---|---|---|---|
+| `emi` | vendor_ramdisk | `emi.ko` | `stock-vramdisk/emi.ko` (52040, `e4daf149…`), depends `emi-mpu` | `drivers/memory/mediatek/emi_legacy/emi_legacy_v2` (`emi-cen.c`, `emi-isu.c`, `emi-dbg.c`) | `emi-y := emi-cen.o emi-isu.o emi-dbg.o`; `-I$(src)`; **`-DCONFIG_MTK_EMI_LEGACY=1`** |
+| `emi_mpu` | vendor_ramdisk | `emi-mpu.ko` (`name=emi_mpu`) | `stock-vramdisk/emi-mpu.ko` (45784, `c0006031…`), depends `aee_aed` | `drivers/memory/mediatek/emi_legacy/emi_legacy_v2/mtk-emi-mpu.c` + `drivers/memory/mediatek/emi_mpu.h` | `obj-m := emi-mpu.o`, `emi-mpu-y := mtk-emi-mpu.o`; `-I$(src)` (emi_mpu.h копируется в модульный dir); **`-DCONFIG_MTK_EMI_LEGACY=1`** |
+| `haptic` | vendor_ramdisk | `haptic.ko` | `stock-vramdisk/haptic.ko` (300312, `cdc49f69…`), depends `miev` | `drivers/input/haptic_86224` (`aw_haptic.c`, `aw8622x.c`, `aw8624.c` + локальные `.h`) | `haptic-y := aw_haptic.o aw8622x.o aw8624.o`; `-I$(src)`; CONFIG-веток нет |
+| `fshaptic_o` | vendor_ramdisk | `fshaptic_o.ko` | `stock-vramdisk/fshaptic_o.ko` (292032, `4414de55…`), depends `miev` | `drivers/input/fs3xxx_haptic_31` (`fshaptic.c`, `fshaptic3001.c` + локальные `.h`) | `fshaptic_o-y := fshaptic.o fshaptic3001.o`; `-I$(src)`; CONFIG-веток нет |
+
+Обоснование `emi`/`emi_mpu`: `drivers/memory/mediatek/BUILD.bazel` (`emi`, `emi-mpu`,
+`conditional_srcs` по `CONFIG_MTK_EMI_LEGACY=True` — файлы из `emi_legacy/emi_legacy_v2`);
+в стоковых `.ko` строки путей
+`../kernel_device_modules-6.12/drivers/memory/mediatek/emi_legacy/emi_legacy_v2/...`.
+`emi.h` объявляет `mtk_emimpu_*` под `IS_ENABLED(CONFIG_MTK_EMI_LEGACY)`, поэтому
+локально `-DCONFIG_MTK_EMI_LEGACY=1`. Экспорты стока: `emi` — 5
+(`mtk_emicen_{get_ch_cnt,get_rk_cnt,get_rk_size,addr2dram}`, `mtk_emidbg_dump`),
+`emi_mpu` — 17 (`global_emi_mpu`, `emimpu_ap_region_init`, `mtk_emimpu_*`,
+`mtk_clear_{smpu_log,md_violation}`, `mtk_get_axiid`) — все есть в источниках.
+`emi` зависит от `emi-mpu` (`emimpu_ap_region_init()` в `emi-cen.c`); `emi-mpu.ko`
+есть в `stock-vramdisk/` и `stock.symvers.all`. `CONFIG_MTK_ENABLE_GENIEZONE=1`
+из mgk_defs включает ветку `emimpu_parse_vio`; `CONFIG_MTK_DEVMPU_EMI` не задан.
+
+**Риски и ожидаемые расхождения (haptic, fshaptic_o — tanzanite как есть, без
+выдуманных заглушек):**
+
+- **`haptic`.** Сток импортирует 5 символов `cdev_tevent_{alloc,add_str,add_int,
+  write,destroy}` (провайдер `miev`) и поэтому имеет `depends=miev`; в tanzanite
+  `aw_haptic/aw8622x/aw8624` вызовов `cdev_tevent_*` нет → собранный модуль будет
+  без этих 5 импортов и с пустым `depends`. Также в стоке есть zero-size секции
+  `.hyp.{text,bss,rodata,event_ids,patchable_function_entries,data}` (маркеры DDK,
+  у всех стоковых DK-модулей), локальная сборка их не создаёт. Версия
+  `AWINIC_DRIVER_VERSION` (v0.1.0.1), описания и alias `i2c:awinic_haptic`
+  совпадают. **Вопрос к сборке/ревьюеру:** нужен ли emerald-вариант haptic с
+  интеграцией miev/cdev_tevent или принять расхождение (verify_mod: missing 5
+  imports, depends diff).
+- **`fshaptic_o`.** Версия `FOURSEMI_DRIVER_VERSION`: tanzanite `v1.0.67`, сток
+  `v1.0.64`; I2C API совпадает (`i2c_smbus_*` + `i2c_transfer_buffer_flags`). Как и
+  у `haptic`, сток зависит от `miev` через 5 импортов `cdev_tevent_*`, которых в
+  tanzanite-источнике нет, и имеет `.hyp.event_ids`. **Вопрос к сборке/ревьюеру:**
+  принять tanzanite v1.0.67 без miev-событий или искать emerald-вариант v1.0.64 с
+  miev/hyp (в текущем стенде исходников emerald-варианта haptic/fshaptic нет, кроме
+  стоковых `.ko`).
+- **`emi`/`emi_mpu`.** После сборки сверить экспортные CRC (patch_exports_to_stock),
+  `depends` (`emi` → `emi-mpu`, `emi-mpu` → `aee_aed`) и kCFI. `emi_mpu.h` лежит в
+  `src/.../drivers/memory/mediatek/` (путь донора), в стенд копируется рядом с
+  `mtk-emi-mpu.c`.
+
 ## Файлы, mk и флаги
 
-- `build.sh` — 5 модулей, `B=/mnt/ssd/kernel-src/b12-other-build`, лог
-  `build-$(date +%Y%m%d).log`, strip в `stripped/`, `patch_exports_to_stock.py`
+- `build.sh` — 9 модулей подпачек 1–2 (`ALL`), `B=/mnt/ssd/kernel-src/b12-other-build`,
+  лог `build-$(date +%Y%m%d).log`, strip в `stripped/`, `patch_exports_to_stock.py`
   (`modules/tools`) + `patch_depends_to_stock.py`, `verify_mod.py` + таблица,
   «ИТОГ: N/N OK», `BUILD_OK`; `export B12=$HERE`, `MTK_PLATFORM=mt6789`.
 - `common.mk` — копия из `b11_core` с `include $(B12)/mgk_defs.mk`.
@@ -70,12 +153,23 @@
     out/.config (импорты `log_*_mmio`); `CONFIG_MTK_IRQ_MONITOR_DEBUG` не задан;
     `CONFIG_MEDIATEK_CPUFREQ_DEBUG_LITE=1` в mgk_defs. Имя модуля с дефисом
     (`mediatek-cpufreq-hw`, modinfo `name=mediatek_cpufreq_hw`), экспорты 4.
-- `src/...` — снимки tanzanite 6.12 (8 файлов): XOS `lib/crypto/arc4.c`; `MTK`-модули
-  `drivers/staging/binder_prio/binder_prio.c`,
-  `drivers/staging/mi_wmark/{mi_wmark.c,mi_wmark.h}`,
-  `drivers/i2c/busses/i2c-mt65xx.c`,
-  `drivers/cpufreq/{mediatek-cpufreq-hw_main.c,mediatek-cpufreq-hw_fdvfs.c,mediatek-cpufreq-hw_fdvfs.h}`.
-  Без `.o/.cmd/.ko` и Kbuild/BUILD/Kconfig.
+  - **`emi`** — 3 объекта `emi-y := emi-cen.o emi-isu.o emi-dbg.o`; `-I$(src)`;
+    `-DCONFIG_MTK_EMI_LEGACY=1`; источник `emi_legacy_v2` по BUILD/строке пути;
+    сток зависит от `emi-mpu` (`emimpu_ap_region_init()`).
+  - **`emi_mpu`** — `obj-m := emi-mpu.o`, `emi-mpu-y := mtk-emi-mpu.o`; имена
+    модуля/файла различаются (modinfo `name=emi_mpu`); `-I$(src)`;
+    `-DCONFIG_MTK_EMI_LEGACY=1`; `emi_mpu.h` копируется в модульный dir.
+  - **`haptic`** — `haptic-y := aw_haptic.o aw8622x.o aw8624.o`; `-I$(src)`;
+    CONFIG-веток нет; версия v0.1.0.1 и alias `i2c:awinic_haptic` совпадают со
+    стоком; расхождение — 5 импортов `cdev_tevent_*`/depends `miev` (см. риски).
+  - **`fshaptic_o`** — `fshaptic_o-y := fshaptic.o fshaptic3001.o`; `-I$(src)`;
+    CONFIG-веток нет; расхождение — версия v1.0.67 против стока v1.0.64 и 5 импортов
+    `cdev_tevent_*`/depends `miev` (см. риски).
+- `src/...` — снимки tanzanite 6.12 подпачки 2: `MTK_kernel_device_modules/drivers/
+  memory/mediatek/emi_legacy/emi_legacy_v2/{emi-cen.c,emi-isu.c,emi-dbg.c,mtk-emi-mpu.c}`,
+  `drivers/memory/mediatek/emi_mpu.h`, `drivers/input/haptic_86224/{aw_haptic.c,
+  aw8622x.c,aw8624.c,*\.h}`, `drivers/input/fs3xxx_haptic_31/{fshaptic.c,
+  fshaptic3001.c,*\.h}`.
 
 ## Грабли и риски
 
@@ -106,8 +200,9 @@
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b12-other-build/` (`mods/`, `stripped/`, `verify/*.json`),
-лог `build-20261226.log` (запись `=== 2026-12-26 14:18:55 b12_other sub1 build`,
-`BUILD_OK`, `ИТОГ: 5/5 OK`). Запуск в защищённом юните `emerald-kernel-mod`
+лог `build-20261226.log` (запись `=== 2026-12-26 14:35:22 b12_other sub1+sub2 build`,
+`BUILD_OK`, `ИТОГ: 7/9 OK`; 9 модулей и 9 json). Запуск в защищённом юните
+`emerald-kernel-mod`
 (`OOMScoreAdjust=800`, `MemoryHigh=11G`):
 
 ```
@@ -116,11 +211,15 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
   bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b12_other/build.sh
 ```
 
-`verify_mod.py` 5/5 OK; json — `verify/*.json`. Подготовка, маппинг и обоснование
-флагов — `/mnt/ssd/kernel-src/b12-other-build/prep-sub1.md`.
+`verify_mod.py` — 7/9 OK, 2 RISK (`haptic`, `fshaptic_o`); json — `verify/*.json`.
+Подготовка, маппинг и обоснование флагов — `prep-sub1.md` и `prep-sub2.md` в стенде.
 
 ## Следующий шаг
 
-Подпачки 2–3 волны B12 (`other`, оставшиеся 7 модулей: `emi`, `emi_mpu`, `fshaptic_o`,
-`haptic`, `mcDrvModule`, `mitee`, … — уточнить по `status.tsv` и prep), затем сборка
-волнового образа и прошивка/проверка на телефоне.
+1. Подпачка 3 (3 модуля волны B12): `mcDrvModule`, `mitee`, `mi_memory` — подготовка
+   (src + mk + build.sh + prep-sub3.md), затем сборка в защищённом юните
+   (`emerald-kernel-mod`, `MemoryHigh=11G`, `OOMScoreAdjust=800`), цель — 12/12.
+2. `haptic`/`fshaptic_o` RISK (`cdev_tevent_*`, `depends` `miev`) — на подтверждение
+   ревьюера: принять расхождение miev-инструментации или искать emerald-вариант с
+   miev/гип-интеграцией.
+3. Сборка волнового образа и прошивка/проверка на телефоне.
