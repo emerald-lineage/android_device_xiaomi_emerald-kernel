@@ -1,5 +1,6 @@
 #!/bin/bash
-# B11 core sub-batch 1 (5 of 5): zsmalloc, zram, cfg80211, rfkill, arm_dsu_pmu.
+# B11 core sub-batch 1 (5 of 12): zsmalloc, zram, cfg80211, rfkill, arm_dsu_pmu.
+# B11 core sub-batch 2 (5 of 12): 8250_mtk, pmsr, sec, uload_ind, vdec_fmt.
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -9,9 +10,14 @@
 #     bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b11_core/build.sh
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b11-core-build):
-#   vendor_ramdisk: zsmalloc, zram (depends zsmalloc), arm_dsu_pmu (also vendor_dlkm)
+#   vendor_ramdisk: zsmalloc, zram (depends zsmalloc), arm_dsu_pmu (also vendor_dlkm),
+#                   8250_mtk (depends mtk-uart-apdma,irq-dbg), sec (also vendor_dlkm)
 #   vendor_dlkm:    cfg80211 (depends rfkill), rfkill, arm_dsu_pmu (stock .ko identical
-#                   in stock-vramdisk and stock-dlkm, built/verified once)
+#                   in stock-vramdisk and stock-dlkm, built/verified once),
+#                   pmsr (depends tinysys-scmi), sec (stock .ko identical in both
+#                   sections, built/verified once), uload_ind (depends load_track),
+#                   vdec_fmt (vdec-fmt.ko, depends mtk-smi-dbg,mtk-cmdq-drv-ext,
+#                   iommu_debug,mtk-icc-core)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -33,7 +39,7 @@ export B11=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 XOS=$SRC/Xiaomi_Kernel_OpenSource
-ALL="zsmalloc zram cfg80211 rfkill arm_dsu_pmu"
+ALL="zsmalloc zram cfg80211 rfkill arm_dsu_pmu 8250_mtk pmsr sec uload_ind vdec_fmt"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -42,11 +48,24 @@ module_dir() { case $1 in
   cfg80211) echo "$1/net/wireless" ;;
   rfkill) echo "$1/net/rfkill" ;;
   arm_dsu_pmu) echo "$1/drivers/perf" ;;
+  8250_mtk) echo "$1/drivers/tty/serial/8250" ;;
+  pmsr) echo "$1/drivers/misc/mediatek/pmsr" ;;
+  sec) echo "$1/drivers/misc/mediatek/masp/asfv3" ;;
+  uload_ind) echo "$1/drivers/misc/mediatek/performance/uload_ind" ;;
+  vdec_fmt) echo "$1/drivers/misc/mediatek/vdec_fmt" ;;
+esac; }
+
+src_subtree() { case $1 in
+  8250_mtk) echo drivers/tty/serial/8250 ;;
+  pmsr) echo drivers/misc/mediatek/pmsr ;;
+  sec) echo drivers/misc/mediatek/masp/asfv3 ;;
+  uload_ind) echo drivers/misc/mediatek/performance/uload_ind ;;
+  vdec_fmt) echo drivers/misc/mediatek/vdec_fmt ;;
 esac; }
 
 stock_dir() { case $1 in
-  zsmalloc|zram|arm_dsu_pmu) echo "$STOCK_RAMDISK" ;;
-  cfg80211|rfkill) echo "$STOCK_DLKM" ;;
+  zsmalloc|zram|arm_dsu_pmu|8250_mtk|sec) echo "$STOCK_RAMDISK" ;;
+  cfg80211|rfkill|pmsr|uload_ind|vdec_fmt) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -69,6 +88,11 @@ prepare() {
   d=$B/mods/$(module_dir arm_dsu_pmu); mkdir -p "$d"
   cp "$XOS/drivers/perf/arm_dsu_pmu.c" "$d/"
 
+  for m in 8250_mtk pmsr sec uload_ind vdec_fmt; do
+    d=$B/mods/$(module_dir $m); mkdir -p "$d"
+    cp -a "$MD/$(src_subtree $m)/." "$d/"
+  done
+
   for m in $ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -88,7 +112,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [zsmalloc]=zsmalloc [zram]=zram [cfg80211]=cfg80211 [rfkill]=rfkill [arm_dsu_pmu]=arm_dsu_pmu )
+declare -A KO=( [zsmalloc]=zsmalloc [zram]=zram [cfg80211]=cfg80211 [rfkill]=rfkill [arm_dsu_pmu]=arm_dsu_pmu [8250_mtk]=8250_mtk [pmsr]=pmsr [sec]=sec [uload_ind]=uload_ind [vdec_fmt]=vdec-fmt )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
