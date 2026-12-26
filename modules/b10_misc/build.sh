@@ -2,6 +2,7 @@
 # B10 mtk-misc (12 modules total): build from the sources in src/, patch exported
 # CRCs to the stock 305 values, strip debug info and verify each .ko.
 # Batch 1 (5 of 12): rt4831a_drv, scp, sensorhub, simtray, sspm_v3.
+# Batch 2 added (5 of 12): sub2af, subaf, tinysys_scmi, touch_boost, trusted_mem.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -9,8 +10,8 @@
 #     bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b10_misc/build.sh
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b10-misc-build):
-#   vendor_ramdisk: rt4831a_drv
-#   vendor_dlkm: scp, sensorhub, simtray, sspm_v3
+#   vendor_ramdisk: rt4831a_drv, tinysys-scmi
+#   vendor_dlkm: scp, sensorhub, simtray, sspm_v3, sub2af, subaf, touch_boost, trusted_mem
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -31,7 +32,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B10=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="rt4831a_drv scp sensorhub simtray sspm_v3"
+ALL="rt4831a_drv scp sensorhub simtray sspm_v3 sub2af subaf tinysys_scmi touch_boost trusted_mem"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -40,6 +41,11 @@ module_dir() { case $1 in
   sensorhub) echo "$1/drivers/misc/mediatek/sensor/2.0/sensorhub" ;;
   simtray) echo "$1/drivers/misc/mediatek/simtray" ;;
   sspm_v3) echo "$1/drivers/misc/mediatek/sspm/v3" ;;
+  sub2af) echo "$1/drivers/misc/mediatek/lens/vcm/proprietary/sub2" ;;
+  subaf) echo "$1/drivers/misc/mediatek/lens/vcm/proprietary/sub" ;;
+  tinysys_scmi) echo "$1/drivers/misc/mediatek/tinysys_scmi" ;;
+  touch_boost) echo "$1/drivers/misc/mediatek/performance/touch_boost" ;;
+  trusted_mem) echo "$1/drivers/misc/mediatek/trusted_mem" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -48,15 +54,45 @@ src_subtree() { case $1 in
   sensorhub) echo drivers/misc/mediatek/sensor/2.0/sensorhub ;;
   simtray) echo drivers/misc/mediatek/simtray ;;
   sspm_v3) echo drivers/misc/mediatek/sspm/v3 ;;
+  sub2af) echo drivers/misc/mediatek/lens/vcm/proprietary/sub2 ;;
+  subaf) echo drivers/misc/mediatek/lens/vcm/proprietary/sub ;;
+  tinysys_scmi) echo drivers/misc/mediatek/tinysys_scmi ;;
+  touch_boost) echo drivers/misc/mediatek/performance/touch_boost ;;
+  trusted_mem) echo drivers/misc/mediatek/trusted_mem ;;
 esac; }
 
 stock_dir() { case $1 in
-  rt4831a_drv) echo "$STOCK_RAMDISK" ;;
+  rt4831a_drv|tinysys_scmi) echo "$STOCK_RAMDISK" ;;
   *) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
   rm -rf "$B/mods" "$B/stripped" "$B/verify"; mkdir -p "$B/mods" "$B/stripped" "$B/verify"
+  # trusted_mem: in stock 305 the .ko depends on mcDrvModule-ffa, while the module
+  # actually shipped (vendor_ramdisk/mcDrvModule.ko, name=mcDrvModule) exports the
+  # same teec_* symbols/CRCs (stock.symvers.all attributes them to mcDrvModule).
+  # Stock trusted_mem.ko was built against the kleaf target mcDrvModule-ffa (ko_deps
+  # of tmem_ffa), so its modinfo depends carries the target name (artifact, as with
+  # mtk-mm-monitor-controller in B08). modpost takes the provider name from
+  # Module.symvers -> retarget those lines in a per-build copy used only for
+  # trusted_mem; CRCs/symbols are unchanged and the runtime provider stays
+  # mcDrvModule.ko (loaded earlier from vendor_ramdisk).
+  python3 - "$SYMVERS" "$B/trusted_mem.symvers" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+n = 0
+out = []
+for line in open(src):
+    f = line.rstrip('\n').split('\t')
+    if len(f) >= 3 and f[2] == 'mcDrvModule':
+        f[2] = 'mcDrvModule-ffa'
+        n += 1
+    out.append('\t'.join(f))
+if n == 0:
+    sys.exit(f"no mcDrvModule lines in {src}")
+open(dst, 'w').write('\n'.join(out) + '\n')
+print(f"symvers: {n} mcDrvModule symbols retargeted mcDrvModule -> mcDrvModule-ffa ({dst})")
+PY
   for m in $ALL; do
     local d=$B/mods/$(module_dir $m)
     mkdir -p "$d"
@@ -67,19 +103,21 @@ prepare() {
 
 build_one() {
   local m=$1 M=$B/mods/$(module_dir $1)
+  local sv=$SYMVERS
+  [ "$m" = trusted_mem ] && sv=$B/trusted_mem.symvers
   echo "=== $m"
   make -C "$OUT" ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M="$M" \
     DEVICE_MODULES_PATH="$DMP" MTK_PLATFORM=mt6789 DMP="$DMP" MKM="$MKM" \
-    KBUILD_EXTRA_SYMBOLS="$SYMVERS" NOSTDINC_FLAGS="-nostdinc -I$DMP/include" clean >/dev/null 2>&1 || true
+    KBUILD_EXTRA_SYMBOLS="$sv" NOSTDINC_FLAGS="-nostdinc -I$DMP/include" clean >/dev/null 2>&1 || true
   make -C "$OUT" ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M="$M" \
     DEVICE_MODULES_PATH="$DMP" MTK_PLATFORM=mt6789 DMP="$DMP" MKM="$MKM" \
-    KBUILD_EXTRA_SYMBOLS="$SYMVERS" NOSTDINC_FLAGS="-nostdinc -I$DMP/include" modules -j4
+    KBUILD_EXTRA_SYMBOLS="$sv" NOSTDINC_FLAGS="-nostdinc -I$DMP/include" modules -j4
 }
 
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [rt4831a_drv]=rt4831a_drv [scp]=scp [sensorhub]=sensorhub [simtray]=simtray [sspm_v3]=sspm_v3 )
+declare -A KO=( [rt4831a_drv]=rt4831a_drv [scp]=scp [sensorhub]=sensorhub [simtray]=simtray [sspm_v3]=sspm_v3 [sub2af]=sub2af [subaf]=subaf [tinysys_scmi]=tinysys-scmi [touch_boost]=touch_boost [trusted_mem]=trusted_mem )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
