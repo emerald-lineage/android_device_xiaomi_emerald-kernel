@@ -1,4 +1,4 @@
-# b08_misc — волна B08 (mtk-misc): подпачка 1 из 12 (5 модулей) — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b08_misc — волна B08 (mtk-misc): подпачки 1–2 (10 из 12 модулей) — собраны, сверены, в дереве; НЕ прошиты (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_dlkm** — `mtk_lpm_plat_v1_legacy`
@@ -7,18 +7,20 @@
 `mtk_mdpm`; **vendor_ramdisk** — `mtk_mm_monitor_controller`
 (`mtk-mm-monitor-controller.ko`, dep `mm-monitor-platform-mt6993,mtk-smi`),
 `mtk_mmdebug_vcp_stub` (`mtk-mmdebug-vcp-stub.ko`).
-Остальные 7 модулей B08 (подпачки 2–3): `mtk_mmdvfs_debug`, `mtk_mmdvfs_ftrace`,
-`mtk_pbm`, `mtk_perf_common`, `mtk_printk_ctrl`, `mtk_pwm`, `mtk_qos`.
+**Подпачка 2 (5 из 12):** **vendor_ramdisk** — `mtk_mmdvfs_debug` (`mtk-mmdvfs-debug.ko`),
+`mtk_mmdvfs_ftrace` (`mtk-mmdvfs-ftrace.ko`), `mtk_printk_ctrl`; **vendor_dlkm** —
+`mtk_pwm` (`mtk-pwm.ko`), `mtk_qos` (dep `sspm_v3,mtk_dramc,emi,tinysys-scmi`).
+Остались 2 модуля B08 (подпачка 3): `mtk_pbm`, `mtk_perf_common`.
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог назван
 `b08_misc`, а стенд — `/mnt/ssd/kernel-src/b08-misc-build/`: `modules/b08/`, `b08-build/`,
 `b08-image/` заняты волной B08 USB/UFS (25.12).
 
-**Подпачка 1: 5/5 модулей собраны (`BUILD_OK`, `ИТОГ: 5/5 OK`), сверены (`verify_mod.py`
-5/5 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ
-прошивались** — тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`,
-прошивка и телефонная проверка — после сборки всех 12 модулей B08.
+**Подпачки 1–2: 10/10 модулей собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены
+(`verify_mod.py` 10/10 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
+НЕ прошивались** — тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`,
+прошивка и телефонная проверка — после сборки оставшихся 2 модулей B08.
 
-## Состав (подпачка 1)
+## Состав (подпачки 1–2, 10 модулей)
 
 | Модуль | Раздел | Источник | Размер / sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|
@@ -27,10 +29,17 @@
 | `mtk_mdpm` | vendor_dlkm | tanzanite `.../mdpm/` (`mtk_mdpm.c` + `.h`, platform table) | 149808 / `e13c939cfce94929000a5fa3ef801cf66ee4fb3d42d76c0b9cd0d04d365161d2` | OK: 24/24, 17/17 (0), 2/2, — |
 | `mtk_mm_monitor_controller` (modinfo `mtk_mm_monitor_controller`) | vendor_ramdisk | tanzanite `.../mm_monitor/mtk-mm-monitor-controller.c` (+ `.h`, `mmmc_events.h`) | 147480 / `55e84e06c6cc5aa501c51ec2ba07be53e5f6bed93f185920e997cb5bea08f7d6` | OK: 70/70, 88/88 (0), 23/23, `mm-monitor-platform-mt6993,mtk-smi` |
 | `mtk_mmdebug_vcp_stub` (modinfo `mtk_mmdebug_vcp_stub`) | vendor_ramdisk | tanzanite `.../mmdebug/mtk-mmdebug-vcp-stub.c` (+ `.h`) | 12168 / `f7ccbafb04029442eb2468de30f41b4d40ac3b50cf9e3174c6b16d13ee13cd83` | OK: 1/1, 2/2 (0), 3/3, — |
+| `mtk_mmdvfs_debug` (modinfo `mtk_mmdvfs_debug`) | vendor_ramdisk | tanzanite `.../mmdvfs/mtk-mmdvfs-debug.c` (+ `mtk-mmdvfs-debug.h`) | 19760 / `cace92a242eaee7ff378afba26d76b2e9bb482c67e84efa6bb35a903dfadce87` | OK: 2/2, 11/11 (0), 8/8, — |
+| `mtk_mmdvfs_ftrace` (modinfo `mtk_mmdvfs_ftrace`) | vendor_ramdisk | tanzanite `.../mmdvfs/mtk-mmdvfs-ftrace.c` (+ `mtk-mmdvfs-ftrace.h`, `mmdvfs_events.h`) | 35168 / `7591c4dda40cfa3299764c8dba9037d8ddca8afca69a151ac67ece2f56a6176b` | OK: 15/15, 35/35 (0), 6/6, — |
+| `mtk_printk_ctrl` | vendor_ramdisk | tanzanite `.../mtprintk/mtk_printk_ctrl.c` | 24280 / `cc579f9c66be485af890b0670867c4e33b76b2a3eb44f05c060fa62305eec147` | OK: 21/21, 14/14 (0), 10/10, — |
+| `mtk_pwm` (modinfo `mtk_pwm`) | vendor_dlkm | tanzanite `.../pwm/` (`mtk_pwm.c` + `pwm_v2/mtk_pwm_hal.c`, `pwm_v2/include/mach/mtk_pwm_prv.h`) | 73224 / `628e11d8da4e5add0621b890312a0d14c797beabcdda3ebefe33f702d5a30c4b` | OK: 27/27, 87/87 (0), 5/5, — |
+| `mtk_qos` (modinfo `mtk_qos`) | vendor_dlkm | tanzanite `.../qos/` (6 `.c`: `mtk_qos_common.c`, `mtk_qos_bound.c`, `mtk_qos_sysfs.c`, `mtk_qos_share.c`, `qos-v6893.c`, `mtk_qos_scmi.c`) | 62904 / `ff7d187a52da7eccff0378b7a88443160f9e5a0e1bf71d9a5a05bff44b093613` | OK: 37/37, 64/64 (0), 33/33, `sspm_v3,mtk_dramc,emi,tinysys-scmi` |
 
-**5/5 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
-(`patch_exports_to_stock.py`: 0 CRC пропатчено у всех 5), `depends` и modinfo совпадают
-со стоком.
+**10/10 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+(`patch_exports_to_stock.py`: `mtk_mmdvfs_debug` 2 — `mmdvfs_debug_ops_set`,
+`mmdvfs_debug_status_dump`; `mtk_qos` 2 — `qos_ipi_init`, `qos_ipi_recv_init`; у остальных
+0 CRC), `depends` и modinfo совпадают со стоком (`patch_depends_to_stock.py`: порядок у всех
+10 совпал без правки).
 
 ## Отличия конфигурации и грабли
 
@@ -62,17 +71,43 @@
   `depends=mm-monitor-platform-mt6993,mtk-smi` (артефакт вендорской сборки). `build.sh`
   для этого модуля готовит `$B/mtk-mm-monitor-controller.symvers` (8 строк
   `mm-monitor-platform-mt6789` → `mm-monitor-platform-mt6993`) и собирает только его с
-  этой копией; остальные 4 модуля — с обычным `stock.symvers.all`. Подготовка подпачки —
+  этой копией; остальные модули — с обычным `stock.symvers.all`. Подготовка подпачки —
   `/mnt/ssd/kernel-src/b08-misc-build/prep-sub1.md`.
 - **`mtk_mmdebug_vcp_stub`.** 1 объект; `CONFIG_MTK_MMDEBUG=1`; include `-I$(src)`,
   `misc/mediatek/include`. 3 экспорта.
+- **`mtk_mmdvfs_debug`.** 1 объект (`mtk-mmdvfs-debug.c`), include `-I$(src)`,
+  `misc/mediatek/include`; 8 экспортов (2 CRC пропатчено `patch_exports_to_stock.py`).
+- **`mtk_mmdvfs_ftrace`.** 1 объект (`mtk-mmdvfs-ftrace.c`, `mmdvfs_events.h`), include
+  `-I$(src)`; 14 tracepoint-импортов (`bpf_trace_run2`, `perf_trace_*`, `trace_event_*`).
+- **`mtk_printk_ctrl`.** 1 объект (`mtk_printk_ctrl.c`); include `-I$(src)`,
+  `misc/mediatek/include/mt-plat` (`aee.h`), `$(srctree)/kernel` (`printk_ringbuffer.h`);
+  `CONFIG_MTK_PRINTK=1`, `CONFIG_MTK_PRINTK_UART_CONSOLE=1` уже в `mgk_defs.mk` (как в
+  стоке: `console_list*` в импортах); `LOG_TOO_MUCH_WARNING`/`MTK_PRINTK_DEBUG` не заданы
+  (как в стоке — нет `kthread`/kmsg/`aee_kernel_warning_api`).
+- **`mtk_pwm`.** 2 объекта: `mtk_pwm.o`, `pwm_v2/mtk_pwm_hal.o` (по `BUILD.bazel`, не по
+  закомментированному `Makefile`); KO с дефисом `mtk-pwm.ko` (`obj-m := mtk-pwm.o`,
+  `mtk-pwm-y` — как `mtk-dvfsrc-helper`); **`-DMTK_PWM_TEST_ENABLED=0`** (local_defines
+  BUILD); include `-I$(src)`, `misc/mediatek/include`, `pwm/pwm_v2/include`
+  (`<mach/mtk_pwm_prv.h>`); `CONFIG_MTK_PWM=1` уже был.
+- **`mtk_qos`.** 6 объектов: `mtk_qos_common.o`, `mtk_qos_bound.o`, `mtk_qos_sysfs.o`,
+  `mtk_qos_share.o`, `qos-v6893.o`, `mtk_qos_scmi.o` (по `BUILD.bazel`, не по `Makefile`
+  с `qos-v6873`/legacy); **`-DMTK_SCMI`** (local_defines BUILD); include `-I$(src)`,
+  `sspm/v3`, `tinysys_scmi`, `misc/mediatek/include`, `include/soc/mediatek`; в
+  `mgk_defs.mk` `CONFIG_MTK_TINYSYS_SSPM_SUPPORT=1`, `TINYSYS_SSPM_V3=1`, `MTK_DRAMC=1`,
+  `MTK_EMI=1`, `MTK_TINYSYS_SCMI=1`; 32 экспорта (2 CRC пропатчено —
+  `qos_ipi_init`/`qos_ipi_recv_init`), depends `sspm_v3,mtk_dramc,emi,tinysys-scmi`.
+- `common.mk` — из b07_misc (`include $(B08)/mgk_defs.mk`) + include-пути B08 (mmdebug,
+  mdpm, pbm, sched/core_ctl, gpufreq); `mgk_defs.mk` — копия b07_misc (конфиг 2.27);
+  `patch_depends_to_stock.py` — копия из b07_misc.
 
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b08-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (`BUILD_OK`, `ИТОГ: 5/5 OK`), запуск — `build.sh` в защищённом юните
-(`systemd-run --user --unit=emerald-kernel-mod ... -p OOMScoreAdjust=800 -p MemoryHigh=11G
--p OOMPolicy=continue -p Nice=10 bash .../b08_misc/build.sh`). `verify_mod.py` 5/5 OK;
-`strip` в `stripped/`, `patch_exports_to_stock.py` (0 CRC) и `patch_depends_to_stock.py`
-(порядок depends у всех 5 совпал со стоком без правки). Статус: собрано, сверено, в
-дереве; НЕ прошито; в `status.tsv` — `verified` (правит оркестратор).
+`build-20261226.log` (`BUILD_OK`, `ИТОГ: 10/10 OK`), запуск — `build.sh` в защищённом
+юните (`systemd-run --user --unit=emerald-kernel-mod ... -p OOMScoreAdjust=800
+-p MemoryHigh=11G -p OOMPolicy=continue -p Nice=10 bash .../b08_misc/build.sh`).
+`verify_mod.py` 10/10 OK; `strip` в `stripped/`, `patch_exports_to_stock.py` (2 CRC у
+`mtk_mmdvfs_debug`, 2 у `mtk_qos`), `patch_depends_to_stock.py` (порядок зависит совпал у
+всех 10). Статус: подпачки 1–2 собраны, сверены, в дереве; НЕ прошиты; в `status.tsv`
+10 строк B08 — `verified` (правит оркестратор). Подготовка подпачки 2 —
+`/mnt/ssd/kernel-src/b08-misc-build/prep-sub2.md`.

@@ -3,6 +3,8 @@
 # CRCs to the stock 305 values, strip debug info and verify each .ko.
 # Batch 1 (5 of 12): mtk_lpm_plat_v1_legacy, mtk_md_power_throttling, mtk_mdpm,
 #   mtk_mm_monitor_controller, mtk_mmdebug_vcp_stub.
+# Batch 2 (5 of 12): mtk_mmdvfs_debug, mtk_mmdvfs_ftrace, mtk_printk_ctrl,
+#   mtk_pwm, mtk_qos.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -11,9 +13,11 @@
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b08-misc-build):
 #   vendor_dlkm: mtk-lpm-plat-v1-legacy (module mtk_lpm_plat_v1_legacy),
-#     mtk_md_power_throttling, mtk_mdpm
+#     mtk_md_power_throttling, mtk_mdpm, mtk-pwm (module mtk_pwm), mtk_qos
 #   vendor_ramdisk: mtk-mm-monitor-controller (module mtk_mm_monitor_controller),
-#     mtk-mmdebug-vcp-stub (module mtk_mmdebug_vcp_stub)
+#     mtk-mmdebug-vcp-stub (module mtk_mmdebug_vcp_stub), mtk-mmdvfs-debug
+#     (module mtk_mmdvfs_debug), mtk-mmdvfs-ftrace (module mtk_mmdvfs_ftrace),
+#     mtk_printk_ctrl
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -34,7 +38,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B08=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mtk_lpm_plat_v1_legacy mtk_md_power_throttling mtk_mdpm mtk_mm_monitor_controller mtk_mmdebug_vcp_stub"
+ALL="mtk_lpm_plat_v1_legacy mtk_md_power_throttling mtk_mdpm mtk_mm_monitor_controller mtk_mmdebug_vcp_stub mtk_mmdvfs_debug mtk_mmdvfs_ftrace mtk_printk_ctrl mtk_pwm mtk_qos"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -43,6 +47,10 @@ module_dir() { case $1 in
   mtk_mdpm) echo "$1/drivers/misc/mediatek/mdpm" ;;
   mtk_mm_monitor_controller) echo "$1/drivers/misc/mediatek/mm_monitor" ;;
   mtk_mmdebug_vcp_stub) echo "$1/drivers/misc/mediatek/mmdebug" ;;
+  mtk_mmdvfs_debug|mtk_mmdvfs_ftrace) echo "$1/drivers/misc/mediatek/mmdvfs" ;;
+  mtk_printk_ctrl) echo "$1/drivers/misc/mediatek/mtprintk" ;;
+  mtk_pwm) echo "$1/drivers/misc/mediatek/pwm" ;;
+  mtk_qos) echo "$1/drivers/misc/mediatek/qos" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -51,10 +59,14 @@ src_subtree() { case $1 in
   mtk_mdpm) echo drivers/misc/mediatek/mdpm ;;
   mtk_mm_monitor_controller) echo drivers/misc/mediatek/mm_monitor ;;
   mtk_mmdebug_vcp_stub) echo drivers/misc/mediatek/mmdebug ;;
+  mtk_mmdvfs_debug|mtk_mmdvfs_ftrace) echo drivers/misc/mediatek/mmdvfs ;;
+  mtk_printk_ctrl) echo drivers/misc/mediatek/mtprintk ;;
+  mtk_pwm) echo drivers/misc/mediatek/pwm ;;
+  mtk_qos) echo drivers/misc/mediatek/qos ;;
 esac; }
 
 stock_dir() { case $1 in
-  mtk_lpm_plat_v1_legacy|mtk_md_power_throttling|mtk_mdpm) echo "$STOCK_DLKM" ;;
+  mtk_lpm_plat_v1_legacy|mtk_md_power_throttling|mtk_mdpm|mtk_pwm|mtk_qos) echo "$STOCK_DLKM" ;;
   *) echo "$STOCK_RAMDISK" ;;
 esac; }
 
@@ -107,7 +119,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mtk_lpm_plat_v1_legacy]=mtk-lpm-plat-v1-legacy [mtk_md_power_throttling]=mtk_md_power_throttling [mtk_mdpm]=mtk_mdpm [mtk_mm_monitor_controller]=mtk-mm-monitor-controller [mtk_mmdebug_vcp_stub]=mtk-mmdebug-vcp-stub )
+declare -A KO=( [mtk_lpm_plat_v1_legacy]=mtk-lpm-plat-v1-legacy [mtk_md_power_throttling]=mtk_md_power_throttling [mtk_mdpm]=mtk_mdpm [mtk_mm_monitor_controller]=mtk-mm-monitor-controller [mtk_mmdebug_vcp_stub]=mtk-mmdebug-vcp-stub [mtk_mmdvfs_debug]=mtk-mmdvfs-debug [mtk_mmdvfs_ftrace]=mtk-mmdvfs-ftrace [mtk_printk_ctrl]=mtk_printk_ctrl [mtk_pwm]=mtk-pwm [mtk_qos]=mtk_qos )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
