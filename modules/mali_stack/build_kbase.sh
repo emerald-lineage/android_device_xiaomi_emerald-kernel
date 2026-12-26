@@ -1,8 +1,9 @@
 #!/bin/bash
 set -e
-exec > /mnt/ssd/kernel-src/kbase-build2.log 2>&1
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
-OUT=/mnt/ssd/kernel-src/out
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 MB=/mnt/ssd/kernel-src/mali-build/a16w_jm
 DMP=/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
 SW=/mnt/ssd/kernel-src/stock305
@@ -25,4 +26,4 @@ mvar="MTK_PLATFORM=mt6789 CONFIG_MALI_PLATFORM_NAME=mt6789 CONFIG_MALI_MIDGARD=m
   CONFIG_MTK_GPU_SWPM_SUPPORT=y CONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=y CONFIG_SYNC_FILE=y CONFIG_MALI_KUTF=n MALI_JIT_PRESSURE_LIMIT_BASE=0"
 echo "KCFLAGS: $KCF"
 make -C $OUT ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M=$KB DEVICE_MODULES_PATH=$DMP \
-  KBUILD_EXTRA_SYMBOLS=$SW/stock.symvers.all $mvar KCFLAGS="$KCF" modules
+  KBUILD_EXTRA_SYMBOLS=${EXTRA_SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers} $mvar KCFLAGS="$KCF" modules

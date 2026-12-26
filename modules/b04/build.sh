@@ -15,13 +15,15 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
 B=${BUILD:-/mnt/ssd/kernel-src/b04-build}
-OUT=${OUT:-/mnt/ssd/kernel-src/out}
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
-SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/stock305/stock.symvers.all}
+SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers}
 STOCK_RAMDISK=${STOCK_RAMDISK:-/mnt/ssd/kernel-src/stock-vramdisk}
 STOCK_DLKM=${STOCK_DLKM:-/mnt/ssd/kernel-src/stock-dlkm/lib/modules}
 TOOLS=${TOOLS:-$HERE/../tools}
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
 export B04=$HERE DMP DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules

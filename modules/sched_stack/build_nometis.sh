@@ -1,12 +1,14 @@
 #!/bin/bash
 # Build the 4 scheduler-family modules without closed metis/mi_schedule hooks.
 set -e
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
-OUT=/mnt/ssd/kernel-src/out
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 DMP=/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
 SW=/mnt/ssd/kernel-src/stock305
 BASE=/mnt/ssd/kernel-src/nometis
-EXTRA=$SW/stock.symvers.all
+EXTRA=${EXTRA_SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers}
 MODS="$*"
 [ -n "$MODS" ] || MODS="cpufreq scheduler task-turbo corectl"
 for m in $MODS; do

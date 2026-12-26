@@ -9,9 +9,6 @@
 #include <linux/slab.h>
 #include <linux/nls.h>
 
-#define SD_ASCII_STD true
-#define SD_RAW false
-
 #define SCSI_LUN 			0
 #define SCSI_LUN_MICRON 		2
 

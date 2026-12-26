@@ -290,8 +290,8 @@ struct ufs_info_t *init_ufs_info(void)
 		goto err;
 	}
 
-	ufs_get_string_desc(g_ufs_info->hba, &g_ufs_info->ufs_name, DEVICE_DESC_PARAM_PRDCT_NAME, SD_ASCII_STD);
-	ufs_get_string_desc(g_ufs_info->hba, &g_ufs_info->ufs_fwver, DEVICE_DESC_PARAM_PRDCT_REV, SD_ASCII_STD);
+	ufs_get_string_desc(g_ufs_info->hba, &g_ufs_info->ufs_name, DEVICE_DESC_PARAM_PRDCT_NAME, true);
+	ufs_get_string_desc(g_ufs_info->hba, &g_ufs_info->ufs_fwver, DEVICE_DESC_PARAM_PRDCT_REV, true);
 	ufs_read_desc_param(g_ufs_info->hba, QUERY_DESC_IDN_DEVICE, 0, DEVICE_DESC_PARAM_MANF_ID, &g_ufs_info->ufs_id, 2);
 	ufs_read_desc_param(g_ufs_info->hba, QUERY_DESC_IDN_GEOMETRY, 0, GEOMETRY_DESC_PARAM_DEV_CAP, &raw_device_capacity, 8);
 
@@ -419,7 +419,7 @@ static ssize_t dump_string_desc_serial_show(struct device *dev, struct device_at
 		return -1;
 	}
 
-	ret = ufs_get_string_desc(g_ufs_info->hba, &serial_number, DEVICE_DESC_PARAM_SN, SD_RAW);
+	ret = ufs_get_string_desc(g_ufs_info->hba, &serial_number, DEVICE_DESC_PARAM_SN, false);
 
 	if (ret < 0) {
 		pr_err("%s, ufs_get_string_desc failed!, ret = %d\n", __func__, ret);

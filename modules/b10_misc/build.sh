@@ -22,15 +22,17 @@ mkdir -p "$B"
 LOG=${LOG:-$B/build-$(date +%Y%m%d).log}
 exec > >(tee "$LOG") 2>&1
 echo "=== $(date '+%F %T') b10_misc build"
-OUT=${OUT:-/mnt/ssd/kernel-src/out}
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 MKM=${MKM:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_modules}
-SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/stock305/stock.symvers.all}
+SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers}
 STOCK_RAMDISK=${STOCK_RAMDISK:-/mnt/ssd/kernel-src/stock-vramdisk}
 STOCK_DLKM=${STOCK_DLKM:-/mnt/ssd/kernel-src/stock-dlkm/lib/modules}
 TOOLS=${TOOLS:-$HERE/../tools}
 VERIFY=${VERIFY:-/home/ramdll/projects/emerald-build/tools/kernel-mod/verify_mod.py}
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
 export B10=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
@@ -83,7 +85,7 @@ prepare() {
   # Module.symvers -> retarget those lines in a per-build copy used only for
   # trusted_mem; CRCs/symbols are unchanged and the runtime provider stays
   # mcDrvModule.ko (loaded earlier from vendor_ramdisk).
-  python3 - "$SYMVERS" "$B/trusted_mem.symvers" <<'PY'
+  if [ "${GKI122:-0}" != 1 ]; then python3 - "$SYMVERS" "$B/trusted_mem.symvers" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
 n = 0
@@ -99,6 +101,7 @@ if n == 0:
 open(dst, 'w').write('\n'.join(out) + '\n')
 print(f"symvers: {n} mcDrvModule symbols retargeted mcDrvModule -> mcDrvModule-ffa ({dst})")
 PY
+  fi
   for m in $ALL; do
     local d=$B/mods/$(module_dir $m)
     mkdir -p "$d"
@@ -110,7 +113,7 @@ PY
 build_one() {
   local m=$1 M=$B/mods/$(module_dir $1)
   local sv=$SYMVERS
-  [ "$m" = trusted_mem ] && sv=$B/trusted_mem.symvers
+  [ "$m" = trusted_mem ] && [ "${GKI122:-0}" != 1 ] && sv=$B/trusted_mem.symvers
   echo "=== $m"
   make -C "$OUT" ARCH=arm64 LLVM=1 HOSTCC=gcc HOSTLD=ld M="$M" \
     DEVICE_MODULES_PATH="$DMP" MTK_PLATFORM=mt6789 DMP="$DMP" MKM="$MKM" \

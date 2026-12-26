@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+import os as _gki_os, sys as _gki_sys
+if _gki_os.environ.get("GKI122") == "1":
+    _gki_sys.exit(0)
 """Reorder the modinfo 'depends' string of a built .ko to the stock module's order.
 
 modpost writes MODULE_INFO(depends, ...) in the order the unresolved symbols of the

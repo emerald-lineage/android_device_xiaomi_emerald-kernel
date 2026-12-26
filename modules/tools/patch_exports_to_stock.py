@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+import os as _gki_os, sys as _gki_sys
+if _gki_os.environ.get("GKI122") == "1":
+    _gki_sys.exit(0)
 """Patch exported-symbol CRCs in a built .ko to the values of the stock .ko.
 
 Only the 4-byte __crc_<sym> entries in __kcrctab* are changed. Used when the

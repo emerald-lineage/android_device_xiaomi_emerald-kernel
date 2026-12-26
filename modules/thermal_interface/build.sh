@@ -1,9 +1,11 @@
 #!/bin/bash
 # Build patched thermal_interface.ko in the P2 shadow farm (run inside emerald-kernel-mod unit).
 set -e
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
 D=/mnt/ssd/kernel-src/display-stack
-OUT=/mnt/ssd/kernel-src/out
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 DMP=/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules
 EXTRA=${EXTRA_SYMVERS:-$D/display.symvers}
 M=$D/mods/thermal_interface/drivers/thermal/mediatek

@@ -10,12 +10,14 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLS=$HERE/../tools
-OUT=${OUT:-/mnt/ssd/kernel-src/out}
+OUT=${OUT:-/mnt/ssd/kernel-src/out-122-rel}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 STOCK=${STOCK:-/mnt/ssd/kernel-src/stock-vramdisk}
-SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/stock305/stock.symvers.all}
-CHG_SYMVERS=${CHG_SYMVERS:-/mnt/ssd/kernel-src/stock305/chg.symvers.all}
-export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+SYMVERS=${SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers}
+CHG_SYMVERS=${CHG_SYMVERS:-/mnt/ssd/kernel-src/out-122-rel/ext-modules.symvers}
+export PATH=/mnt/ssd/kernel-src/clang-r536225/bin:/home/ramdll/lineage/prebuilts/kernel-build-tools/linux-x86/bin:$PATH
+export KBUILD_GENDWARFKSYMS_STABLE=1
+export GKI122=1
 export DMP DEVICE_MODULES_PATH=$DMP
 
 build() {
