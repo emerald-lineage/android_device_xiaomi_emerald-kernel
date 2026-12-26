@@ -1,15 +1,14 @@
-# b05_misc — волна B05 (mtk-misc): подпачки 1–2, 10 из 12 модулей из исходников (26.12)
+# b05_misc — волна B05 (mtk-misc): все 12 модулей из исходников (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12
 (`MTK_kernel_device_modules aca9354`) + 4 emerald-драйверов АФ из emerald510:
 `hqsys_pcba`, `hqsysfs`, `irq-dbg`, `log_store` (vendor_ramdisk);
-`iorap2`, `lm3643`, `load_track`, `main2af`, `main3af`, `mainaf` (vendor_dlkm).
+`iorap2`, `lm3643`, `load_track`, `main2af`, `main3af`, `mainaf`,
+`mcupm`, `mdp_drv_mt6789` (vendor_dlkm).
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`.
 Каталог назван `b05_misc`, а стенд — `/mnt/ssd/kernel-src/b05-misc-build/`:
 `modules/b05/`, `b05-build/`, `b05-image/` заняты прошлой волной B05
 (PMIC/regulators/thermal-sensors, 25.12).
-
-Остальные 2 модуля batch B05 (`mcupm`, `mdp_drv_mt6789`) идут следующей подпачкой.
 
 ## Состав
 
@@ -25,12 +24,16 @@
 | `main2af` | vendor_dlkm | tanzanite `lens/vcm/proprietary/main2/` (14 `.c`) | 163568 / `92f0f79cf05734272dafb7e8719e46d803e0cb0ac299e329de2a9bf6cf2011b7` | OK: 44/44, 80/84 (0, +4 лок.), 1/1, — |
 | `main3af` | vendor_dlkm | tanzanite `lens/vcm/proprietary/main3/` (4 `.c`) | 55216 / `3b64011996c90209ede932aea170bd2a8beb071e6882901658eff2bd47019843` | OK: 41/41, 31/34 (0, +3 лок.), 0/0, — |
 | `mainaf` | vendor_dlkm | tanzanite `lens/vcm/proprietary/main/` (36 `.c`) + 4 `emerald_*` из emerald510 | 269368 / `62d850867cd352c21a37a2d47590461c1de0586d2b6e72ad10697fa23f489ba3` | OK: 44/44, 178/183 (0, +7 лок.), 1/1, — |
+| `mcupm` | vendor_dlkm | tanzanite `drivers/misc/mediatek/mcupm/v2/` (4 `.c`) | 63320 / `fb072917402cac88a9e89af57a04ffe8735334ec70635754c2ae5b8271038c55` | OK: 63/63, 39/40 (0, +1 лок.), 8/8, `mtk-mbox,mtk_tinysys_ipi,emi-mpu` |
+| `mdp_drv_mt6789` | vendor_dlkm | tanzanite `drivers/misc/mediatek/mdp/` (14 `.c`) | 787904 / `1d2275babde82e58cedee4429961bed3fa3869ff96dbedfb96e7b6110861eb66` | OK: 227/227, 656/656 (0), 2/2, `cmdq_helper_inf,aee_aed,iommu_debug,mtk-icc-core,mtk-cmdq-drv-ext,mmprofile,cmdq-sec-drv,mtk_sec_heap,mtk-smi-dbg,system_heap` |
 
-**10/10 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+**12/12 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
 (CRC пропатчены `patch_exports_to_stock.py`: `hqsys_pcba` 1 — `get_pcba_msg`,
-`hqsysfs` 1 — `register_kboj_under_hqsysfs`; остальные 0), `depends` и modinfo
-(`name`, `depends`, `license`, `description`, `author`) совпадают со стоком.
-«+N лок.» — лишние локальные функции built (инлайнинг/версия компилятора), real-diff 0.
+`hqsysfs` 1 — `register_kboj_under_hqsysfs`, `mdp_drv_mt6789` 1 — `mdp_dpc_register`;
+остальные 0), `depends` и modinfo (`name`, `depends`, `license`, `description`, `author`)
+совпадают со стоком. «+N лок.» — лишние локальные функции built (инлайнинг/версия
+компилятора), real-diff 0: у `mcupm` в стоке один локальный символ `timesync_sync_base`,
+в сборке — `timesync_sync_base_internal` (только built, real-diff 0).
 Таблицы `g_stAF_DrvList` у `mainaf` (29 записей), `main2af` (11) и `main3af` (2) совпадают
 со стоком 305 по составу и порядку; у `mainaf` в стоке есть неиспользуемый символ
 `GT9764AF_PowerDown_Main`, которого нет в исходнике tanzanite (не экспорт, не ссылается;
@@ -40,7 +43,7 @@ kCFI real-diff 0).
 
 - **Источник.** Всё из tanzanite `MTK_kernel_device_modules` (`aca9354`), кроме 4 АФ-драйверов
   `common/emerald_{ak7314af,dw9800vaf,gt9764bavaf,gt9764vaf}` из emerald510 (взяты без правок).
-  `src/` — снимок поддеревьев `drivers/misc/{hqsysfs,xiaomi/iorap2,mediatek/{sda,flashlight/v4l2,log_store,performance/load_track,lens/vcm/proprietary/{main,main2,main3}}}`,
+  `src/` — снимок поддеревьев `drivers/misc/{hqsysfs,xiaomi/iorap2,mediatek/{sda,flashlight/v4l2,log_store,performance/load_track,mcupm,mdp,lens/vcm/proprietary/{main,main2,main3}}}`,
   `include/linux/hqsysfs.h`; `build.sh` копирует их в shadow-стенд и кладёт `mk/<модуль>.mk`
   как Makefile.
 - **`hqsys_pcba`, `hqsysfs`.** `<linux/hqsysfs.h>` из `$DMP/include`
@@ -72,6 +75,22 @@ kCFI real-diff 0).
   (`EMERALD_GT9764VAF`, `EMERALD_DW9800VAF`, `EMERALD_GT9764BAVAF`, `EMERALD_AK7314AF`).
   Блок `CONFIG_BUILD_TARGET_TANZANITE` не включается (в стоке его драйверов
   `GT9764BASAF`/`PD9302AAF` нет, их файлы в `mk/mainaf.mk` не входят).
+- **`mcupm`.** Версия **v2**, а не v1: в стоке 305 путь `mcupm/v2/mcupm_driver.c`
+  (4 объекта `mcupm_driver/logger/plt/timesync`); include `-I$(src) -I$(src)/include -I$(src)/v2/include`,
+  V2-заголовки лежат внутри `v2/`. `-DCONFIG_MTK_EMI_LEGACY=1` (без него другая ветка
+  импортов EMI); `CONFIG_MTK_TINYSYS_MCUPM_SUPPORT=1` уже в `mgk_defs.mk`.
+  `depends: mtk-mbox,mtk_tinysys_ipi,emi-mpu` — совпал со стоком.
+- **`mdp_drv_mt6789`.** 14 `.c` из `mdp/BUILD.bazel` (platforms_need_secure): `mdp_mt6789.o`
+  + 13 общих `cmdq_*/mdp_*.o`; defines `MET_USER_EVENT_SUPPORT CMDQ_AEE_READY CMDQ_MDP_COLOR
+  MML_STASH_SUPPORT CMDQ_SECURE_PATH_SUPPORT CMDQ_LARGE_MAX_FIRSTERROR_BUFFER` (как в
+  `mdp/Makefile` под mt6789; `<linux/met_drv.h>` под `CMDQ_MET_READY`, он не задан).
+  **Грабля:** `-UCONFIG_DEVICE_MODULES_ARM_SMMU_V3` обязателен — в `mgk_defs.mk` волны он
+  включён (как в `mgk_64_k612_defconfig`), а в стоке 305 выключен. С ним: в
+  `mdp_common.c:1664` (`#if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))`) выпадал блок
+  `cmdq_mdp_init_secure_id()` → 2 missing (`dmabuf_to_sec_id`, `dmabuf_to_tmem_type`, экспорт
+  `mtk_sec_heap`), и `smmu_v3_enabled()` в `mdp_ioctl_ex.c:1629` (inline из `mtk-smmu-v3.h:770`)
+  тянул лишний `of_find_compatible_node` → RISK (225/227). С `-U` импорты 227/227 (разбор —
+  `/mnt/ssd/kernel-src/b05-misc-build/verify/mdp-risk-analysis.md`).
 - `common.mk` — копия B04 + `-I$(DMP)/drivers/misc/mediatek/sda/include`;
   `mgk_defs.mk` — побайтово из B04 (конфиг 2.27).
 
@@ -83,11 +102,14 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
   bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b05_misc/build.sh
 ```
 
-Юнит `emerald-kernel-mod` (10 модулей ~16 с, пик 357 МБ), clang r547379, `out/.config` 2.27
+Юнит `emerald-kernel-mod` (12 модулей), clang r547379, `out/.config` 2.27
 (6.12.30), `stock.symvers.all`. Стенд — `/mnt/ssd/kernel-src/b05-misc-build/` (`mods/`,
-`stripped/`), выходы — `b05-misc-build/stripped/*.ko`, лог —
-`/mnt/ssd/kernel-src/b05-misc-build.log`. Единственные warning — штатные modpost
-«Module.symvers is missing» (как во всех волнах).
+`stripped/`, `verify/*.json`), выходы — `b05-misc-build/stripped/*.ko`, лог —
+`/mnt/ssd/kernel-src/b05-misc-build/build-YYYYMMDD.log` (последний:
+`build-20261226.log`, `BUILD_OK`, `ИТОГ: 12/12 OK`). `build.sh` после сборки сам запускает
+`verify_mod.py --json` по каждому `.ko`, печатает таблицу «модуль: OK/RISK/FAIL
+(имп. / kCFI / эксп. / depends)» и строку `ИТОГ: N/N OK`; полный вывод идёт в лог через `tee`.
+Единственные warning — штатные modpost «Module.symvers is missing» (как во всех волнах).
 
 ## Проверка
 
@@ -96,4 +118,6 @@ python3 ~/projects/emerald-build/tools/kernel-mod/verify_mod.py \
   /mnt/ssd/kernel-src/b05-misc-build/stripped/<модуль>.ko --stock <стоковый .ko>
 ```
 
-10/10 OK. `vermagic` у всех собранных — локальный `6.12.30-4k-g6e872b4863d6` (как у всех волн).
+12/12 OK (10/10 подпачек 1–2 + `mcupm`, `mdp_drv_mt6789` подпачки 3; разбор RISK `mdp_drv_mt6789`
+до правки — `/mnt/ssd/kernel-src/b05-misc-build/verify/mdp-risk-analysis.md`).
+`vermagic` у всех собранных — локальный `6.12.30-4k-g6e872b4863d6` (как у всех волн).
