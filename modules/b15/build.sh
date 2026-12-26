@@ -13,8 +13,14 @@
 #     dep reboot-mode; stock .ko identical in both sections),
 #   rtc_mt6397 (rtc-mt6397.ko, vendor_ramdisk, dep —; MTK variant of source),
 #   sec_rng (sec-rng.ko, vendor_ramdisk, dep —).
-# Default (no args) builds sub-batch 2 only; sub-batch 1 modules stay
-# available when passed as arguments (all 8 mk files/sources are prepared).
+# B15 sub-batch 3 (4 modules, other):
+#   rpmb (rpmb.ko, vendor_ramdisk, dep —; core.c only, CONFIG_RPMB_INTF_DEV off),
+#   rpmb_mtk (rpmb-mtk.ko, vendor_ramdisk, dep mcDrvModule,ufs-mediatek-mod,rpmb),
+#   spi_mt65xx (spi-mt65xx.ko, vendor_ramdisk, dep irq-dbg; MTK variant of source),
+#   snd_soc_fs1815 (snd-soc-fs1815.ko, vendor_dlkm, dep —; emerald510 source
+#     adapted to 6.12).
+# Default (no args) builds sub-batch 3 only; sub-batch 1-2 modules stay
+# available when passed as arguments (all 12 mk files/sources are prepared).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -31,7 +37,7 @@ B=${BUILD:-/mnt/ssd/kernel-src/b15-build}
 mkdir -p "$B"
 LOG=${LOG:-$B/build-$(date +%Y%m%d).log}
 exec > >(tee "$LOG") 2>&1
-echo "=== $(date '+%F %T') b15 sub2 build"
+echo "=== $(date '+%F %T') b15 sub3 build"
 OUT=${OUT:-/mnt/ssd/kernel-src/out}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 MKM=${MKM:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_modules}
@@ -45,8 +51,9 @@ export B15=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
 XOS=$SRC/Xiaomi_Kernel_OpenSource
-ALL="reboot_mode syscon_reboot_mode rtc_mt6397 sec_rng"
-OLD_ALL="pinctrl_mtk_v2 pinctrl_mt6789 pinctrl_mtk_common_v2_debug reset_ti_syscon"
+E510=$SRC/emerald510/kernel
+ALL="rpmb rpmb_mtk spi_mt65xx snd_soc_fs1815"
+OLD_ALL="pinctrl_mtk_v2 pinctrl_mt6789 pinctrl_mtk_common_v2_debug reset_ti_syscon reboot_mode syscon_reboot_mode rtc_mt6397 sec_rng"
 MK_ALL="$ALL $OLD_ALL"
 MODS=${@:-$ALL}
 
@@ -57,13 +64,17 @@ module_dir() { case $1 in
   syscon_reboot_mode) echo "syscon_reboot_mode/Xiaomi_Kernel_OpenSource/drivers/power/reset" ;;
   rtc_mt6397) echo "rtc_mt6397/MTK_kernel_device_modules/drivers/rtc" ;;
   sec_rng) echo "sec_rng/MTK_kernel_device_modules/drivers/char/hw_random" ;;
+  rpmb|rpmb_mtk) echo "$1/MTK_kernel_device_modules/drivers/char/rpmb" ;;
+  spi_mt65xx) echo "spi_mt65xx/MTK_kernel_device_modules/drivers/spi" ;;
+  snd_soc_fs1815) echo "snd_soc_fs1815/emerald510/kernel/sound/soc/codecs/fs1815" ;;
 esac; }
 
 stock_dir() { case $1 in
   # reboot_mode/syscon_reboot_mode: stock .ko sha256 identical in stock-vramdisk
   # and stock-dlkm; verified once against stock-vramdisk.
   pinctrl_mtk_v2|pinctrl_mt6789|pinctrl_mtk_common_v2_debug|reset_ti_syscon) echo "$STOCK_RAMDISK" ;;
-  reboot_mode|syscon_reboot_mode|rtc_mt6397|sec_rng) echo "$STOCK_RAMDISK" ;;
+  reboot_mode|syscon_reboot_mode|rtc_mt6397|sec_rng|rpmb|rpmb_mtk|spi_mt65xx) echo "$STOCK_RAMDISK" ;;
+  snd_soc_fs1815) echo "$STOCK_DLKM" ;;
 esac; }
 
 prepare() {
@@ -94,6 +105,20 @@ prepare() {
   d=$B/mods/$(module_dir sec_rng); mkdir -p "$d"
   cp "$MD/drivers/char/hw_random/sec-rng.c" "$d/"
 
+  d=$B/mods/$(module_dir rpmb); mkdir -p "$d"
+  cp "$MD/drivers/char/rpmb/"{core.c,rpmb-cdev.h} "$d/"
+
+  d=$B/mods/$(module_dir rpmb_mtk); mkdir -p "$d/drrpmb_gp/public"
+  cp "$MD/drivers/char/rpmb/"{rpmb-mtk.c,rpmb-mtk.h} "$d/"
+  cp "$MD/drivers/char/rpmb/drrpmb_gp/public/"{dci.h,drrpmb_Api.h,drrpmb_gp_Api.h} \
+    "$d/drrpmb_gp/public/"
+
+  d=$B/mods/$(module_dir spi_mt65xx); mkdir -p "$d"
+  cp "$MD/drivers/spi/spi-mt65xx.c" "$d/"
+
+  d=$B/mods/$(module_dir snd_soc_fs1815); mkdir -p "$d"
+  cp "$E510/sound/soc/codecs/fs1815/"{fs1815.c,fsm_core.c,fsm_i2c.c,fsm_firmware.c,fsm_misc.c,fsm_sysfs.c,fsm-dev.h,fsm_public.h} "$d/"
+
   for m in $MK_ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
@@ -115,7 +140,7 @@ for m in $MODS; do build_one "$m"; done
 
 # Rewrite modinfo 'depends' to the stock module's string when the token set
 # matches but the order differs (mt6789/debug: depends pinctrl-mtk-v2).
-declare -A KO=( [pinctrl_mtk_v2]=pinctrl-mtk-v2 [pinctrl_mt6789]=pinctrl-mt6789 [pinctrl_mtk_common_v2_debug]=pinctrl-mtk-common-v2_debug [reset_ti_syscon]=reset-ti-syscon [reboot_mode]=reboot-mode [syscon_reboot_mode]=syscon-reboot-mode [rtc_mt6397]=rtc-mt6397 [sec_rng]=sec-rng )
+declare -A KO=( [pinctrl_mtk_v2]=pinctrl-mtk-v2 [pinctrl_mt6789]=pinctrl-mt6789 [pinctrl_mtk_common_v2_debug]=pinctrl-mtk-common-v2_debug [reset_ti_syscon]=reset-ti-syscon [reboot_mode]=reboot-mode [syscon_reboot_mode]=syscon-reboot-mode [rtc_mt6397]=rtc-mt6397 [sec_rng]=sec-rng [rpmb]=rpmb [rpmb_mtk]=rpmb-mtk [spi_mt65xx]=spi-mt65xx [snd_soc_fs1815]=snd-soc-fs1815 )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko

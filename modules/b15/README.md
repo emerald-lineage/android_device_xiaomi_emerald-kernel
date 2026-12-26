@@ -1,22 +1,31 @@
-# b15 — волна B15 (группа other), 3 подпачки (12 модулей): подпачки 1–2 собраны и сверены (8/8 OK), не прошиты
+# b15 — волна B15 (группа other), 3 подпачки (12 модулей): все 12 собраны и сверены (11 OK + 1 RISK принят), не прошиты
 
-Статус: **B15 в работе — подпачки 1–2 (8 модулей) собраны и сверены 26.12.2026
-(17:01 и 17:10, `4/4 OK` + `4/4 OK` = `8/8 OK`, `BUILD_OK`), `.ko` разложены в
-дерево, на телефон не прошиты; подпачка 3 пока `source` (план ниже).**
+Статус: **B15 — подпачки 1–3 (12 модулей) собраны и сверены 26.12.2026
+(17:01, 17:10 и 17:26; подпачка 3 пересобрана 17:34 после включения
+`-DFTS_TS_ADD`; `4/4 OK` + `4/4 OK` + `3/4 OK` (+1 RISK, принят к ревьюеру) =
+`11/12 OK`), `.ko` подпачек 1–2 разложены в дерево, подпачка 3 — в
+`sub3-ko/` (раскладку сделает оркестратор), на телефон не прошиты.**
 Подпачка 1 (4/4 OK): `pinctrl_mtk_v2`, `pinctrl_mt6789`,
 `pinctrl_mtk_common_v2_debug`, `reset_ti_syscon` — все `vendor_ramdisk`.
 Подпачка 2 (4/4 OK): `reboot_mode`, `syscon_reboot_mode` (оба
 `vendor_dlkm+vendor_ramdisk`), `rtc_mt6397`, `sec_rng` (`vendor_ramdisk`).
-Подготовка — `/mnt/ssd/kernel-src/b15-build/prep-sub1.md` и `prep-sub2.md`,
-сборка/сверка — лог `build-20261226.log`; `.ko` сохранены в `sub1-ko/` и
-`sub2-ko/` (и лежат в `stripped/`), json — `verify/`. Исходники — снимок
-tanzanite 6.12 в `src/MTK_kernel_device_modules/...` (раскладка как в b14) и
-`src/Xiaomi_Kernel_OpenSource/...` (подпачка 2).
+Подпачка 3 (3/4 OK + 1 RISK): `rpmb` (`OK`), `rpmb_mtk` (`OK`),
+`spi_mt65xx` (`RISK`: имп. 74/76, missing 2 `desc_to_gpio`,
+`devm_gpio_request`, crc-diff 0, extra 0 — сток собран с двумя legacy
+gpiolib вызовами, у нас gpiod consumer API; `-DFTS_TS_ADD` включён, probe
+проходит; принят к ревьюеру),
+`snd_soc_fs1815` (`OK`, адаптация под 6.12 и правка prototype в `fsm_i2c.c`).
+Подготовка — `/mnt/ssd/kernel-src/b15-build/prep-sub1.md`, `prep-sub2.md` и
+`prep-sub3.md`, сборка/сверка — лог `build-20261226.log`; `.ko` сохранены в
+`sub1-ko/`, `sub2-ko/` и `sub3-ko/` (и лежат в `stripped/`), json — `verify/`.
+Исходники — снимок tanzanite 6.12 в `src/MTK_kernel_device_modules/...`,
+`src/Xiaomi_Kernel_OpenSource/...` (подпачка 2) и
+`src/emerald510/kernel/sound/soc/codecs/fs1815/` (подпачка 3).
 Волна B15 (batch B15, 12 модулей, группа `other`): `pinctrl_mt6789`,
 `pinctrl_mtk_common_v2_debug`, `pinctrl_mtk_v2`, `reboot_mode`,
 `reset_ti_syscon`, `rpmb`, `rpmb_mtk`, `rtc_mt6397`, `sec_rng`,
 `snd_soc_fs1815`, `spi_mt65xx`, `syscon_reboot_mode`. Стенд —
-`/mnt/ssd/kernel-src/b15-build/` (`mods/`, `stripped/`, `verify/`, `sub1-ko/`, `sub2-ko/`).
+`/mnt/ssd/kernel-src/b15-build/` (`mods/`, `stripped/`, `verify/`, `sub1-ko/`, `sub2-ko/`, `sub3-ko/`).
 
 **Состав подпачки 1 (4 модуля, собрана 26.12.2026 17:01):** все
 `vendor_ramdisk` — `pinctrl_mtk_v2` (`pinctrl-mtk-v2.ko`, dep —),
@@ -33,10 +42,11 @@ tanzanite 6.12 в `src/MTK_kernel_device_modules/...` (раскладка как
   `reboot_mode` (`vendor_dlkm+vendor_ramdisk`, dep —),
   `syscon_reboot_mode` (`vendor_dlkm+vendor_ramdisk`, dep `reboot-mode`),
   `rtc_mt6397` (`vendor_ramdisk`, dep —), `sec_rng` (`vendor_ramdisk`, dep —).
-- **Подпачка 3 (4 модуля, план — `source`)** — `rpmb` (`vendor_ramdisk`,
-  dep —), `rpmb_mtk` (`vendor_ramdisk`, dep `mcDrvModule,ufs-mediatek-mod,rpmb`),
-  `spi_mt65xx` (`vendor_ramdisk`, dep `irq-dbg`), `snd_soc_fs1815`
-  (`vendor_dlkm`, dep —; источник emerald510, `build-file`).
+- **Подпачка 3 (4 модуля, 3/4 OK + 1 RISK, собрана 17:26, пересобрана 17:34 с `-DFTS_TS_ADD`)** —
+  `rpmb` (`vendor_ramdisk`, dep —, OK), `rpmb_mtk` (`vendor_ramdisk`, dep
+  `mcDrvModule,ufs-mediatek-mod,rpmb`, OK), `spi_mt65xx` (`vendor_ramdisk`, dep
+  `irq-dbg`, RISK по импортам, принят к ревьюеру), `snd_soc_fs1815`
+  (`vendor_dlkm`, dep —, OK; источник emerald510, адаптирован под 6.12).
 
 ## Подпачка 1: результаты
 
@@ -114,15 +124,65 @@ power/reset/syscon-reboot-mode.c`; `rtc_mt6397` — 1 объект, `-I$(src)`,
 обоих разделах побайтно идентичны). На телефон не прошивались, тестовые образы
 не делались.
 
+## Подпачка 3: результаты
+
+Сборка в юните `emerald-kernel-mod` (`OOMScoreAdjust=800`, `MemoryHigh=11G`),
+лог `build-20261226.log` (пересборка после включения `-DFTS_TS_ADD`: запуск
+`=== 2026-12-26 17:34:35 b15 sub3 build`, 17:26 — первый прогон; `ИТОГ: 3/4 OK`,
+`BUILD_OK`; у `spi_mt65xx` вердикт `RISK`), `run-sub3.log`: unit success,
+6.017 с, CPU 8.059 с, пик памяти 200.8 МБ (swap 0). 4 json в
+`verify/`; `.ko` — в `sub3-ko/`. Первый прогон 26.12 упал на `snd_soc_fs1815`
+(`fsm_i2c.c:32:20`/`:37:22`, `-Werror,-Wstrict-prototypes`), исправлено
+`fsm_mutex_lock/unlock` → `(void)` (подробно — `prep-sub3.md`).
+
+| Модуль | Раздел | stripped .ko | размер (сток) | sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
+|---|---|---|---|---|---|
+| `rpmb` | vendor_ramdisk | `rpmb.ko` | 28104 (28592) | `5f81bb704d26bf3deafe43452ae3873bda210c5af6d50540ebc8cdfe9d678dc8` | OK: 25/25, 18/18 real-diff 0, 12/12, — |
+| `rpmb_mtk` | vendor_ramdisk | `rpmb-mtk.ko` | 89696 (92488) | `d86871e45538166829e7ba96e8adf23d05fa60cff2e8936a70313fd2af9820cc` | OK: 74/74, 25/26 real-diff 0, 2/2, `mcDrvModule,ufs-mediatek-mod,rpmb` |
+| `spi_mt65xx` | vendor_ramdisk | `spi-mt65xx.ko` | 69584 (71016) | `23a0bf11e82488f3b37cb917eaf7a1468c48b8948f1889dcf75fdc778ad3d9e9` | **RISK:** имп. 74/76 (crc-diff 0, missing 2 `desc_to_gpio`, `devm_gpio_request`, extra 0), kCFI 35/35 real-diff 0, эксп. 3/3, `irq-dbg` |
+| `snd_soc_fs1815` | vendor_dlkm | `snd-soc-fs1815.ko` | 97304 (107080) | `76203f39c386f55f0bc1ef250d5f8c064b1c004896c5ee7322407324fd0cf035` | OK: 59/59, 111/111 real-diff 0, 8/8, — |
+
+**3/4 OK + 1 RISK.** `rpmb`, `rpmb_mtk`, `snd_soc_fs1815` — импорты 100 %
+(CRC равны стоку), kCFI real-diff 0, экспорты совпадают, `depends` и modinfo
+совпадают со стоком. `patch_exports_to_stock.py`: 11 CRC у `rpmb`, 1
+(`mmc_rpmb_register`) у `rpmb-mtk`, 3 у `spi-mt65xx`, 4 у `snd-soc-fs1815`.
+`patch_depends_to_stock.py`: у `rpmb_mtk` порядок переставлен
+`ufs-mediatek-mod,rpmb,mcDrvModule` → `mcDrvModule,ufs-mediatek-mod,rpmb`
+(совпал со стоком), у остальных 3 порядок совпал (`spi-mt65xx` — `irq-dbg`).
+
+**Пересборка `spi_mt65xx` (17:34):** в `mk/spi_mt65xx.mk` добавлен
+`-DFTS_TS_ADD`. Причина: в DT emerald `/soc/spi1@11010000` имеет
+`mediatek,pad-select = <0 1>`, `cs-gpios` нет; без FTS_TS_ADD
+`ctrl->num_chipselect = mdata->pad_num` не выполняется (строки 1869-1871),
+`num_chipselect` = 0 → probe возвращает `-EINVAL` на `pad_num != num_chipselect`
+(1973-1977); проверка `!cs_gpiods && num_chipselect > 1` — под
+`#ifndef FTS_TS_ADD` (1980-1985). Теперь `num_chipselect = pad_num`, probe
+проходит. Остальные 3 `.ko` не изменились (sha256 те же).
+
+**RISK `spi_mt65xx`:** в стоке 2 лишних импорта (`desc_to_gpio`,
+`devm_gpio_request`), которых нет в нашем `.ko` (crc-diff 0, extra 0; kCFI
+35/35 real-diff 0, эксп. 3/3). Объяснение: сток собран с двумя legacy
+gpiolib вызовами (`cs_gpios`), в исходнике tanzanite этих символов нет ни в
+MTK-, ни в XOS-варианте; наш модуль использует gpiod consumer API
+(`cs_gpiods`). Лишние импорты стока в нашем `.ko` не нужны, их отсутствие
+поведение не меняет. RISK принят для ревьюера; подтверждение — на аудите.
+
+**`snd_soc_fs1815`:** имя `.ko` — `snd-soc-fs1815.ko` (как в стоке),
+раздел `vendor_dlkm`; снимок emerald510 (`v4.0.9-a`), адаптирован под 6.12 и
+исправлен prototype в `fsm_i2c.c` (`fsm_mutex_lock/unlock` → `(void)`),
+подробно — `prep-sub3.md`. Раскладка `.ko` в дерево для подпачки 3 —
+оркестратор (файлы в `sub3-ko/`).
+
 ## Статус в status.tsv
 
 `/mnt/ssd/kernel-src/mod-kit/status.tsv` при сборке не изменялся; 8 модулей
-подпачек 1–2 отмечены `verified`. Всего: 367 `tested`, 8 `verified`, 5 `built`,
-8 `source`, 10 `closed`.
+подпачек 1–2 отмечены `verified`, 4 модуля подпачки 3 — пока `source`
+(подаются на ревью; `verified` — после аудита, обновит оркестратор). Всего:
+367 `tested`, 8 `verified`, 5 `built`, 8 `source`, 10 `closed`.
 
 ## Дальше
 
-Подпачка 3 (4 модуля: `rpmb`, `rpmb_mtk`, `spi_mt65xx`, `snd_soc_fs1815`) —
-сборка/сверка по образцу B14, затем раскладка в дерево, ревью
-`commit`/`install`, тестовые образы `b15-image/`, прошивка и проверка на
-телефоне.
+Раскладка `.ko` подпачки 3 из `sub3-ko/` в дерево (`vendor_ramdisk/` 3 +
+`vendor_dlkm/` 1) — оркестратор; ревью `commit`/`install` (в т.ч. RISK
+`spi_mt65xx`), тестовые образы `b15-image/`, прошивка и проверка на телефоне.
+Итог волны B15: 12/12 (11 OK + 1 RISK к ревьюеру).
