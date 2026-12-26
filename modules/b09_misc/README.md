@@ -1,4 +1,4 @@
-# b09_misc — волна B09 (mtk-misc): все 12 модулей из исходников — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b09_misc — волна B09 (mtk-misc): все 12 модулей из исходников — прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_ramdisk** — `mtk_slbc` (`mtk_slbc.ko`), `mtk_smi_dbg`
@@ -15,10 +15,11 @@ dep `scp,mtk_tinysys_ipi`), `nfc_i2c`, `perf_helper` (в обоих раздел
 стенд `/mnt/ssd/kernel-src/b09-misc-build/`: `modules/b09/`, `b09-build/`, `b09-image/` заняты
 волной B09 IOMMU/TCPC/USB (25.12).
 
-**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK)
-и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** —
-тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и
-телефонная проверка — следующий шаг.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK),
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`) и **прошиты/проверены на телефоне**
+26.12 (12/12 `Live`, Enforcing, слот `_a`); коммиты `ce9555a` (подпачка 1), `0b78143`
+(подпачка 2), `757defe` (подпачка 3), все `port: adapt mtk-misc modules (batch B09)`.
+В `status.tsv` все 12 → `tested`.
 
 ## Состав (все 12 модулей)
 
@@ -134,7 +135,42 @@ dep `scp,mtk_tinysys_ipi`), `nfc_i2c`, `perf_helper` (в обоих раздел
 -p OOMPolicy=continue -p Nice=10 bash .../b09_misc/build.sh`). `verify_mod.py` 12/12 OK;
 `strip` в `stripped/`, `patch_exports_to_stock.py` (5 CRC у `mtk_smi_dbg`, 1 у `mtk_ssc`, 5 у `nfc_i2c`, 1 у
 `rps_perf`, остальные 0), `patch_depends_to_stock.py` (порядок зависит совпал у всех 12).
-Подготовка подпачек — `/mnt/ssd/kernel-src/b09-misc-build/prep-sub{1,2}.md`; история правок
-(ver02, AEE, nfc, perf_helper) — в отчёте `reports/task-B09-mtk-misc-wave.md`. Статус:
-все 12 модулей собраны, сверены, в дереве; НЕ прошиты; в `status.tsv` 12 строк B09 —
-`verified` (правит оркестратор).
+Подготовка подпачек — `/mnt/ssd/kernel-src/b09-misc-build/prep-sub{1,2,3}.md`; история правок
+(ver02, AEE, nfc, perf_helper) — в отчёте `reports/task-B09-mtk-misc-wave.md`.
+
+## Проверка на телефоне (26.12, ~12:40, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12: `vendor_boot_a` = `a76a410a03eb3c04e96b3f6a4177b71c72d8f589d97e8ad4b6d672dfc01c95c3`
+(67 108 864 Б) из bootloader; `vendor_dlkm_a` = `ef66646d2723c3085070661eb38b1eda7622bb17617740a745844b2cb6698856`
+(47 992 832 Б) из fastbootd с `resize-logical-partition vendor_dlkm_a 47992832` (раздел вырос
+47 595 520 → 47 992 832; образы и скрипты — `/mnt/ssd/kernel-src/b09-misc-image/`).
+Бэкап/откат B08 — `/mnt/hdd/emerald-backups/kit-20261226-b09/` (`vendor_boot_a-b08-base.img`
+`53d21467…`, `vendor_dlkm_a-b08-base.img` `0df80d44…`, `SHASUMS.txt`, `README.txt`; откат —
+`vendor_boot_a` из bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 47595520).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 `Live`**; 48 модулей
+  B05–B08 тоже Live (60/60, без MISSING).
+- initcall `returned 0` у 9 модулей (`mtk_slbc`, `mtk_smi_dbg`, `pidmap`,
+  `mtk_swpm_perf_arm_pmu_legacy`, `mtk_ssc`, `mtk_ssc_dbg_v2`, `mtk_vow`,
+  `mtk_swpm_legacy`, `perf_helper`); без своего `module_init` 3 библиотечных
+  (`mtk_swpm_dbg_common_v1_legacy`, `nfc_i2c` — holder `tms_device_modules`, `rps_perf` —
+  holders `ccmni`,`mtk_u_ether`) — Live/используются, как в стоке. `mtk_vow` — holder
+  `mtk_scp_vow`; `mtk_ssc` — holder `mtk_ssc_dbg_v2`; `mtk_swpm_legacy` — holders
+  `mtk_swpm_dbg_v6789`,`mtk_swpm_dbg_common_v1_legacy`; `mtk_slbc`/`mtk_smi_dbg` — по 7/9
+  держателей.
+- sha256 8 `.ko` в `/vendor_dlkm/lib/modules` совпали со сборкой (`sha256sum -c` OK);
+  5 ramdisk-модулей Live (файлы на устройстве не смонтированы; `vendor_boot_a` = sha
+  образа B09, cpio проверен до прошивки).
+- Узлы: `/dev/{nq-nci,vow}`, `/proc/{pidmap,swpm/{dram_bw,dump_power,enable,gpu_debug,
+  pmu_ms_mode,swpm_arm_dsu_pmu,swpm_arm_pmu,swpm_pmsr_en,swpm_pmsr_trigger},kswapd_pid,
+  kcompactd_pid,kdamond_cpuset,global_reclaim,perflock_records,perflock_exception,mimdlog}`,
+  `/sys/class/{nfc,nxpnfc}`; `/sys/module` все 12; params `mtk_smi_dbg` (`smi_ut_dump`,
+  `smi_larb_enable_dump`, …); `rps_cpus=3f` на `wlan0`, `p2p0`, `ccmni0`, `ccmni1`.
+- dmesg: без kCFI/Oops/BUG/hung task (5 WARNING/5 Call trace/4 taint — как на B08);
+  FATAL 0, ANR 0; AVC 95 (B08 90, те же классы), dmesg avc 34; новых dropbox после
+  11:40:50 нет; thermal 0, батарея 100 % (29,0 °C). Регрессов нет, откат не нужен.
+  Логи — `~/projects/emerald-build/logs/phone/2026-12-26-1240-b09-misc-test/`
+  (`summary.txt` и полные `dmesg.txt`, `logcat.txt`, `module-sha-dlkm.txt`,
+  `partitions.txt`, `nodes.txt`).
+- `status.tsv`: все 12 → `tested`; отчёт —
+  `~/projects/emerald-buildnotes/reports/task-B09-mtk-misc-wave.md`.
