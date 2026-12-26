@@ -1,4 +1,4 @@
-# b06_misc — волна B06 (mtk-misc): все 12 модулей из исходников (26.12)
+# b06_misc — волна B06 (mtk-misc): все 12 модулей из исходников, прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1:** `mi_rmap_efficiency` (vendor_dlkm); `miev`, `mkp`,
@@ -11,9 +11,10 @@
 заняты волной B06 clock/pwrap/pmic (25.12).
 
 **Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK),
-лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); подпачка 1 — коммит `85067f7`,
-подпачки 1–2 — `c705d70`. **На телефон НЕ прошивались** — тестовый образ (`vendor_boot` +
-`vendor_dlkm`), бэкап, ревью `install`, прошивка и телефонная проверка — следующий шаг.
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`), **прошиты и проверены на телефоне**
+26.12 (12/12 `Live`, initcall 0; слот `_a`); коммиты `85067f7` (подпачка 1), `c705d70`
+(подпачки 1–2), `4db5d5f` (подпачка 3), все `port: adapt mtk-misc modules (batch B06)`.
+В `status.tsv` все 12 → `tested`.
 
 ## Состав
 
@@ -139,3 +140,36 @@ python3 ~/projects/emerald-build/tools/kernel-mod/verify_mod.py \
 ```
 
 `vermagic` у всех собранных — локальный `6.12.30-4k-g6e872b4863d6` (как у всех волн).
+
+## Проверка на телефоне (26.12, ~10:25, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12: `vendor_boot_a` = `85ff56909215dd852705b22aec949821dd4ae56a19c7ad9471e2765074a36125`
+(67 108 864 Б) из bootloader; `vendor_dlkm_a` = `8141c9bd6148ab1672396c73b9244ca5df25260b4f7b2cb06292d73f08421dba`
+(46 329 856 Б) из fastbootd с `resize-logical-partition vendor_dlkm_a 46329856` (раздел вырос
+46 084 096 → 46 329 856; образы и скрипты — `/mnt/ssd/kernel-src/b06-misc-image/`).
+Бэкап/откат B05 — `/mnt/hdd/emerald-backups/kit-20261226-b06/` (`vendor_boot_a-b05-base.img`
+`797208c4…`, `vendor_dlkm_a-b05-base.img` `3de0c204…`, `SHASUMS.txt`, `README.txt`; откат —
+`vendor_boot_a` из bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 46084096).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 `Live`**, 12 модулей B05
+  (`mcupm`, `mdp_drv_mt6789`, `hqsysfs`, …) тоже Live.
+- **initcall `returned 0` у 10 модулей с `module_init`** (mrdump, mkp, miev, monitor_hang,
+  mmprofile, mm_monitor_platform_mt6789, mtk_battery_oc_throttling, mtk_bp_thl,
+  mtk_apu_power_throttling, mi_rmap_efficiency). `mtk_cm_ipi_legacy_v1` и
+  `mtk_cm_mgr_legacy_v1` — библиотечные без своего `module_init`: их вызывает
+  `mtk_cm_mgr_mt6789` (`cm_ipi_init scmi_cm_id 7`, «cm ipi is ready!», `platform_cm_mgr_probe
+  Done`, probe `c530000.cm_mgr` returned 0) — как и в стоке/B05.
+- sha256 6 `.ko` в `/vendor_dlkm/lib/modules` совпали со сборкой (`sha256sum -c` OK);
+  6 ramdisk-модулей Live, `vendor_boot_a` на устройстве = sha образа.
+- Узлы: `/dev/miev` (504,0), `/dev/mmp` (misc 115), `/proc/{miev,mmprofile}`,
+  `/sys/module/mrdump/parameters/lbaooo=0`, holders: `monitor_hang`←mrdump, `mmprofile`←
+  mdp_drv_mt6789/mediatek_drm_v1/mtk_mml/…, `mtk_cm_mgr_legacy_v1`←mtk_cm_mgr_mt6789,mtk_fpsgo_v3,
+  `mtk_cm_ipi_legacy_v1`←mtk_cm_mgr_mt6789,mtk_cm_mgr_legacy_v1, `mm_monitor_platform_mt6789`←
+  mtk_mm_monitor_controller; `/sys/kernel/cm_mgr/dbg_cm_mgr`; mievent работает; camera 3 устройства.
+- dmesg: без kCFI/Oops/BUG/hung task (5 WARNING/5 Call trace — как на B05); FATAL 0, ANR 0;
+  AVC 94 (B05 105, те же классы; `/dev/miev` getattr был и в B05); dropbox новых записей нет;
+  thermal 0, батарея 100 %. Регрессов нет. Логи —
+  `~/projects/emerald-build/logs/phone/2026-12-26-1025-b06-misc-test/` (`summary.txt` и полные
+  `dmesg.txt`, `logcat.txt`, `module-sha-dlkm.txt`, `partitions.txt`).
+- `status.tsv`: все 12 → `tested`; отчёт —
+  `~/projects/emerald-buildnotes/reports/task-B06-mtk-misc-wave.md`.
