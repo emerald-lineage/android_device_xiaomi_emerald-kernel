@@ -2,6 +2,8 @@
 # B09 mtk-misc (12 modules total): build from the sources in src/, patch exported
 # CRCs to the stock 305 values, strip debug info and verify each .ko.
 # Batch 1 (5 of 12): mtk_slbc, mtk_smi_dbg, mtk_ssc, mtk_ssc_dbg_v2, mtk_swpm_legacy.
+# Batch 2 (5 of 12): mtk_swpm_perf_arm_pmu_legacy, mtk_swpm_dbg_common_v1_legacy,
+#   mtk_vow, nfc_i2c, perf_helper.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -9,9 +11,12 @@
 #     bash /home/ramdll/lineage/device/xiaomi/emerald-kernel/modules/b09_misc/build.sh
 #
 # Outputs build/stripped/*.ko (default BUILD=/mnt/ssd/kernel-src/b09-misc-build):
-#   vendor_ramdisk: mtk_slbc, mtk-smi-dbg (module mtk_smi_dbg)
+#   vendor_ramdisk: mtk_slbc, mtk-smi-dbg (module mtk_smi_dbg),
+#     mtk-swpm-perf-arm-pmu-legacy (module mtk_swpm_perf_arm_pmu_legacy)
 #   vendor_dlkm: mtk-ssc (module mtk_ssc), mtk-ssc-dbg-v2 (module mtk_ssc_dbg_v2),
-#     mtk-swpm-legacy (module mtk_swpm_legacy)
+#     mtk-swpm-legacy (module mtk_swpm_legacy), mtk-swpm-dbg-common-v1-legacy
+#     (module mtk_swpm_dbg_common_v1_legacy), mtk-vow (module mtk_vow), nfc_i2c,
+#     perf_helper (also vendor_ramdisk, same .ko)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$HERE/src
@@ -32,25 +37,31 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B09=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mtk_slbc mtk_smi_dbg mtk_ssc mtk_ssc_dbg_v2 mtk_swpm_legacy"
+ALL="mtk_slbc mtk_smi_dbg mtk_ssc mtk_ssc_dbg_v2 mtk_swpm_legacy mtk_swpm_perf_arm_pmu_legacy mtk_swpm_dbg_common_v1_legacy mtk_vow nfc_i2c perf_helper"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
   mtk_slbc) echo "$1/drivers/misc/mediatek/slbc" ;;
   mtk_smi_dbg) echo "$1/drivers/misc/mediatek/smi" ;;
   mtk_ssc|mtk_ssc_dbg_v2) echo "$1/drivers/misc/mediatek/ssc" ;;
-  mtk_swpm_legacy) echo "$1/drivers/misc/mediatek/swpm_legacy_v2" ;;
+  mtk_swpm_legacy|mtk_swpm_perf_arm_pmu_legacy|mtk_swpm_dbg_common_v1_legacy) echo "$1/drivers/misc/mediatek/swpm_legacy_v2" ;;
+  mtk_vow) echo "$1/drivers/misc/mediatek/vow" ;;
+  nfc_i2c) echo "$1/drivers/misc/mediatek/nfc/nxp-nfc" ;;
+  perf_helper) echo "$1/drivers/misc/perfhelper" ;;
 esac; }
 
 src_subtree() { case $1 in
   mtk_slbc) echo drivers/misc/mediatek/slbc ;;
   mtk_smi_dbg) echo drivers/misc/mediatek/smi ;;
   mtk_ssc|mtk_ssc_dbg_v2) echo drivers/misc/mediatek/ssc ;;
-  mtk_swpm_legacy) echo drivers/misc/mediatek/swpm_legacy_v2 ;;
+  mtk_swpm_legacy|mtk_swpm_perf_arm_pmu_legacy|mtk_swpm_dbg_common_v1_legacy) echo drivers/misc/mediatek/swpm_legacy_v2 ;;
+  mtk_vow) echo drivers/misc/mediatek/vow ;;
+  nfc_i2c) echo drivers/misc/mediatek/nfc/nxp-nfc ;;
+  perf_helper) echo drivers/misc/perfhelper ;;
 esac; }
 
 stock_dir() { case $1 in
-  mtk_ssc|mtk_ssc_dbg_v2|mtk_swpm_legacy) echo "$STOCK_DLKM" ;;
+  mtk_ssc|mtk_ssc_dbg_v2|mtk_swpm_legacy|mtk_swpm_dbg_common_v1_legacy|mtk_vow|nfc_i2c|perf_helper) echo "$STOCK_DLKM" ;;
   *) echo "$STOCK_RAMDISK" ;;
 esac; }
 
@@ -78,7 +89,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mtk_slbc]=mtk_slbc [mtk_smi_dbg]=mtk-smi-dbg [mtk_ssc]=mtk-ssc [mtk_ssc_dbg_v2]=mtk-ssc-dbg-v2 [mtk_swpm_legacy]=mtk-swpm-legacy )
+declare -A KO=( [mtk_slbc]=mtk_slbc [mtk_smi_dbg]=mtk-smi-dbg [mtk_ssc]=mtk-ssc [mtk_ssc_dbg_v2]=mtk-ssc-dbg-v2 [mtk_swpm_legacy]=mtk-swpm-legacy [mtk_swpm_perf_arm_pmu_legacy]=mtk-swpm-perf-arm-pmu-legacy [mtk_swpm_dbg_common_v1_legacy]=mtk-swpm-dbg-common-v1-legacy [mtk_vow]=mtk-vow [nfc_i2c]=nfc_i2c [perf_helper]=perf_helper )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
