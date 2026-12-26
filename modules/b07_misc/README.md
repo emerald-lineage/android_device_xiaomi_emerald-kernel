@@ -1,4 +1,4 @@
-# b07_misc — волна B07 (mtk-misc): все 12 модулей из исходников (26.12)
+# b07_misc — волна B07 (mtk-misc): все 12 модулей из исходников, прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1:** `mtk_cm_mgr_mt6789`, `mtk_composite` (`mtk-composite.ko`),
@@ -13,10 +13,11 @@
 `b07_misc`, а стенд — `/mnt/ssd/kernel-src/b07-misc-build/`: `modules/b07/`, `b07-build/`,
 `b07-image/` заняты волной B07 clock/mmc (25.12).
 
-**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK) и
-лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** — тестовый
-образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и телефонная проверка —
-следующий шаг.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK),
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`) и **прошиты/проверены на телефоне** 26.12
+(12/12 `Live`, Enforcing, слот `_a`); коммиты `2a7bff7` (подпачка 1), `a0fce3d` (подпачки 1–2),
+`584ba70` (подпачка 3), все `port: adapt mtk-misc modules (batch B07)`. В `status.tsv` все
+12 → `tested`.
 
 ## Состав
 
@@ -64,8 +65,8 @@
   BUILD.bazel не добавлял. **Грабля `depends`:** modpost пишет `MODULE_INFO(depends)` в
   порядке неразрешённых символов .o (сток собран kleaf/LTO) — набор тот же, порядок был
   другой; `patch_depends_to_stock.py` (вызывается `build.sh` после `patch_exports_to_stock.py`)
-  переставляет токены в `.modinfo` на месте (длина та же) только при равном множестве токенов.
-  Разбор: `/mnt/ssd/kernel-src/b07-misc-build/verify/cm-mgr-risk.md`.
+  переставляет токены в `.modinfo` на месте (длина та же) только при равном множестве токенов
+  (поэтому `verify_mod.py` снова даёт OK).
 - **`mtk_composite`.** `obj-m := mtk-composite.o` → `mtk-composite.ko` (modinfo
   `mtk_composite`), include `-I$(src)`, `.../mediatek/flashlight`; V4L2 composite, 26 импортов;
   `CONFIG_MEDIA_CONTROLLER=y`, `CONFIG_OF`, `CONFIG_COMPAT` из out/.config.
@@ -108,8 +109,7 @@
   `v1/lpm_dbg_fs_common.c:50-58` (`spm_power_gs_dump`) единственный вызов `lpm_callee_get(...)`;
   в стоке 305 флаг включён (импорт `lpm_callee_get_impl` есть, `mt_power_gs_dump_suspend` нет),
   а в tanzanite defconfig `=n` и в `mgk_defs.mk` его нет — без флага RISK
-  (имп. 102/103, missing `lpm_callee_get_impl`). Разбор:
-  `/mnt/ssd/kernel-src/b07-misc-build/verify/lpm-dbg-risk.md`. `CONFIG_MTK_POWER_GS_LEGACY` и
+  (имп. 102/103, missing `lpm_callee_get_impl`). `CONFIG_MTK_POWER_GS_LEGACY` и
   `CONFIG_MTK_PMIC_NEW_ARCH` не заданы (как в стоке), `CONFIG_MTK_LPM_MT6983=1` уже есть.
 - **`mtk_lpm_dbg_mt6789_legacy`.** 9 объектов по glob `k6789/BUILD.bazel`: `dbg_fs.o dbg_init.o
   dbg_power_gs.o dbg_spm_fs.o lpm_logger.o lpm_trace_event.o mtk_cg_array.o mtk_dcm_array.o
@@ -152,3 +152,34 @@ python3 ~/projects/emerald-build/tools/kernel-mod/verify_mod.py \
 ```
 
 `vermagic` у всех собранных — локальный `6.12.30-4k-g6e872b4863d6` (как у всех волн).
+
+## Проверка на телефоне (26.12, ~11:04, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12: `vendor_boot_a` = `e801cdcf218e37a51b94b1daeaf2f3525909c0460f9020cc46df648c169c7b58`
+(67 108 864 Б) из bootloader; `vendor_dlkm_a` = `b60c6c0ef27cb597067f5954efcd3c7d0d582d035eaa7d11fead3a36a0eeceb9`
+(47 050 752 Б) из fastbootd с `resize-logical-partition vendor_dlkm_a 47050752` (раздел вырос
+46 329 856 → 47 050 752; образы и скрипты — `/mnt/ssd/kernel-src/b07-misc-image/`).
+Бэкап/откат B06 — `/mnt/hdd/emerald-backups/kit-20261226-b07/` (`vendor_boot_a-b06-base.img`
+`85ff5690…`, `vendor_dlkm_a-b06-base.img` `8141c9bd…`, `SHASUMS.txt`, `README.txt`; откат —
+`vendor_boot_a` из bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 46329856).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 `Live`** (mtk_dvfsrc_helper в
+  ramdisk; 11 в dlkm); 24 модуля B05/B06 тоже Live (36/36).
+- initcall `returned 0` у 11 модулей (`mtk_dvfsrc_helper`, `mtk_cm_mgr_mt6789`, `mtk_composite`,
+  `mtk_cpu_power_throttling`, `mtk_dynamic_loading_throttling`, `mtk_low_battery_throttling`,
+  `mtk_ioctl_powerhal`, `mtk_ioctl_touch_boost`, `mtk_irtx_pwm`, `mtk_lpm_legacy`,
+  `mtk_lpm_dbg_mt6789_legacy` через `dbg_init`); `mtk_lpm_dbg_common_v1_legacy` — библиотечный
+  без своего `module_init` (`lpm_dbg_init` идёт из `dbg_init` mt6789), как в стоке B06.
+- sha256 11 `.ko` в `/vendor_dlkm/lib/modules` совпали со сборкой (`sha256sum -c` OK);
+  ramdisk-модуль Live, `vendor_boot_a` на устройстве = sha образа.
+- Узлы: `/proc/{mtk_lpm,perfmgr_powerhal,perfmgr_touch_boost,touch_boost}`,
+  `/sys/kernel/{cm_mgr,helio-dvfsrc}`, `/sys/class/pwm/pwmchip0`,
+  `/sys/class/video4linux/{video0,video1,video2}` (`mtk_composite_probe Probe done`),
+  `/dev/stpwmt`; probe `mtk_cpu_power_throttling` OK (freq_limit 900000/2147483647).
+- dmesg: без kCFI/Oops/BUG/hung task (5 WARNING/5 Call trace/4 taint — как на B06); FATAL 0,
+  ANR 0; AVC 97 (B06 94, те же классы); dropbox новых после 10:30:45 нет; thermal 0, батарея
+  100 %. Регрессов нет. Логи —
+  `~/projects/emerald-build/logs/phone/2026-12-26-1104-b07-misc-test/` (`summary.txt` и полные
+  `dmesg.txt`, `logcat.txt`, `module-sha-dlkm.txt`, `partitions.txt`, `nodes.txt`).
+- `status.tsv`: все 12 → `tested`; отчёт —
+  `~/projects/emerald-buildnotes/reports/task-B07-mtk-misc-wave.md`.
