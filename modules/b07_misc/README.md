@@ -1,21 +1,24 @@
-# b07_misc — волна B07 (mtk-misc): подпачки 1–2, 10 из 12 модулей из исходников (26.12)
+# b07_misc — волна B07 (mtk-misc): все 12 модулей из исходников (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1:** `mtk_cm_mgr_mt6789`, `mtk_composite` (`mtk-composite.ko`),
 `mtk_cpu_power_throttling`, `mtk_dynamic_loading_throttling` (vendor_dlkm);
 `mtk_dvfsrc_helper` (`mtk-dvfsrc-helper.ko`, vendor_ramdisk).
-**Подпачка 2 (все vendor_dlkm):** `mtk_low_battery_throttling`, `mtk_ioctl_powerhal`,
+**Подпачка 2 (vendor_dlkm):** `mtk_low_battery_throttling`, `mtk_ioctl_powerhal`,
 `mtk_ioctl_touch_boost`, `mtk_irtx_pwm`, `mtk_lpm_legacy` (`mtk-lpm-legacy.ko`).
+**Подпачка 3 (vendor_dlkm):** `mtk_lpm_dbg_common_v1_legacy`
+(`mtk-lpm-dbg-common-v1-legacy.ko`), `mtk_lpm_dbg_mt6789_legacy`
+(`mtk-lpm-dbg-mt6789-legacy.ko`).
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог назван
 `b07_misc`, а стенд — `/mnt/ssd/kernel-src/b07-misc-build/`: `modules/b07/`, `b07-build/`,
 `b07-image/` заняты волной B07 clock/mmc (25.12).
 
-**Подпачки 1–2 (10 модулей) собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены (`verify_mod.py`
-10/10 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); на телефон не прошивались.
-Остались 2 модуля batch B07 — подпачка 3 (все `source`): `mtk_lpm_dbg_common_v1_legacy`,
-`mtk_lpm_dbg_mt6789_legacy`.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK) и
+лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** — тестовый
+образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и телефонная проверка —
+следующий шаг.
 
-## Состав (подпачки 1–2)
+## Состав
 
 | Модуль | Раздел | Источник | Размер / sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|
@@ -28,18 +31,19 @@
 | `mtk_ioctl_powerhal` | vendor_dlkm | tanzanite `.../performance/perf_ioctl/ioctl_powerhal.c` (+ `.h`) | 25288 / `173d9ac1d56c3a3d0f364447bc4ba542fc4847a3800dd5ad95abd8a508bad622` | OK: 15/15, 8/8 (0), 12/12, — |
 | `mtk_ioctl_touch_boost` | vendor_dlkm | tanzanite `.../performance/perf_ioctl/ioctl_touch_boost.c` (+ `.h`) | 15848 / `710d5310af3319ec248d72441ed9254c4df72cfe527e9336d727de0ae45ac4d3` | OK: 10/10, 5/5 (0), 2/2, — |
 | `mtk_irtx_pwm` | vendor_dlkm | tanzanite `drivers/misc/mediatek/irtx/mtk_irtx_pwm.c` | 17512 / `2fea4e5c49ea3f8cfba3ec6c8289855fa77dd750647050b46e33e8ec34a42643` | OK: 16/16, 6/6 (0), 0/0, `mtk-pwm` |
-| `mtk-lpm-legacy` (modinfo `mtk_lpm_legacy`) | vendor_dlkm | tanzanite `drivers/misc/mediatek/lpm_legacy/` | 102008 / `345a36a55f43d035de33574c1edfa695358825e0e0a613db12843815a80ca487` | OK: 77/77, 92/92 (0), 48/48, — |
+| `mtk-lpm-legacy` (modinfo `mtk_lpm_legacy`) | vendor_dlkm | tanzanite `drivers/misc/mediatek/lpm_legacy/` (15 `.c`) | 102008 / `345a36a55f43d035de33574c1edfa695358825e0e0a613db12843815a80ca487` | OK: 77/77, 92/92 (0), 48/48, — |
+| `mtk-lpm-dbg-common-v1-legacy` (modinfo `mtk_lpm_dbg_common_v1_legacy`) | vendor_dlkm | tanzanite `.../lpm_legacy/modules/debug/{v1,v1/gs,cpc_v3}/` (18 `.c`) | 159312 / `819f71a5c88e6032a3d998c599f8be0e8008a6fa8dd308858366a2566a2fe43e` | OK: 103/103, 125/125 (0), 27/27, `mtk-lpm-legacy` |
+| `mtk-lpm-dbg-mt6789-legacy` (modinfo `mtk_lpm_dbg_mt6789_legacy`) | vendor_dlkm | tanzanite `.../lpm_legacy/modules/debug/k6789/` (9 `.c`) | 78472 / `781451de9e5d1e9ee96cd134a280b054cc3d8c66569cb58f3cf5971fe00555c3` | OK: 51/51, 26/26 (0), 0/0, `mtk-lpm-dbg-common-v1-legacy,mtk-lpm-legacy` |
 
-**10/10 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
-(`patch_exports_to_stock.py`: 0 CRC пропатчено у всех 10 — экспортные CRC уже равны стоку),
+**12/12 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+(`patch_exports_to_stock.py`: 0 CRC пропатчено у всех 12 — экспортные CRC уже равны стоку),
 `depends` и modinfo совпадают со стоком. «+N лок.» — локальные функции built, которых нет в
 стоке (инлайнинг/версия компилятора), real-diff 0: `mtk_cm_mgr_mt6789` +1
 (`cm_mgr_check_dram_type`), `mtk-composite` +1 (`fl_probe_complete`), `mtk-dvfsrc-helper` +2
 (`dvfsrc_dump`, `mtk_dvfsrc_opp_setting_v4`; в стоке локальная `mtk_dvfsrc_regmap_debug_setting`),
 `mtk_dynamic_loading_throttling` +4 (`dlpt_parse_dt`, `get_dlpt_imix`, `pmic_uvlo_init`,
 `update_dlpt_imix_r`), `mtk_low_battery_throttling` +1 (`pt_notify_init`; в стоке локальная
-`KTF_check_vbat`). `depends` у `mtk_cm_mgr_mt6789` — порядок приведён к стоковому
-`patch_depends_to_stock.py` (см. ниже).
+`KTF_check_vbat`).
 
 ## Отличия конфигурации и грабли
 
@@ -71,13 +75,12 @@
 - **`mtk_low_battery_throttling`.** Из `power_throttling/` (include `-I$(src)`,
   `power_throttling`; `mtk_low_battery_throttling.h`, `_trace.h`, `pmic_lbat_service.h`,
   `pmic_lvsys_notify.h`); `CREATE_TRACE_POINTS` в исходнике безусловный;
-  `CONFIG_MTK_LOW_BATTERY_POWER_THROTTLING=1` уже в `mgk_defs.mk` (прототипы
-  `register_low_battery_notify` и др.); `depends: pmic_lbat_service,pmic_lvsys_notify`
-  (модули волны B06 clock/pmic 25.12, в дереве). `depends` совпал со стоком (порядок ok).
+  `CONFIG_MTK_LOW_BATTERY_POWER_THROTTLING=1` уже в `mgk_defs.mk`; `depends:
+  pmic_lbat_service,pmic_lvsys_notify` (модули волны B06 clock/pmic 25.12, в дереве).
 - **`mtk_ioctl_powerhal`, `mtk_ioctl_touch_boost`.** Из `performance/perf_ioctl/`:
   `mtk_ioctl_powerhal-y := ioctl_powerhal.o`, `mtk_ioctl_touch_boost-y := ioctl_touch_boost.o`;
   include `-I$(src)`, `performance`, `perf_ioctl`. `CONFIG_COMPAT=y` из out/.config;
-  экспорты `powerhal_adpf_*_fp` / `powerhal_dsu_sport_mode_fp` (12) и `touch_boost_get_cmd_fp`
+  экспорты `powerhal_adpf_*_fp`/`powerhal_dsu_sport_mode_fp` (12) и `touch_boost_get_cmd_fp`
   (2); depends пусто.
 - **`mtk_irtx_pwm`.** include `-I$(src)`, `drivers/misc/mediatek/include` (`<mt-plat/mtk_pwm.h>`,
   `<mt-plat/mtk_pwm_hal.h>`), `pwm/pwm_v2/include` (как BUILD.bazel; Makefile донора ссылался
@@ -91,13 +94,38 @@
   (`modules/` — другие модули, не входит). Include: `-I$(src)`, `inc`, `platform`,
   `inc/lpm_trace_event` (`TRACE_INCLUDE_PATH "."` + `lpm_trace_event.h`), `lpm_trace_event`,
   `mtk_lpm_fs`, `modules`, `modules/include`. `CONFIG_MTK_GIC_V3_EXT` в `mgk_defs.mk` и
-  tanzanite defconfig не задан (как в стоке: импорты `irq_to_desc`/`irq_set_irq_type`) —
-  не добавлял; 48 экспортов (`lpm_*`, `mtk_*sysfs_*`, tracepoints), 77 импортов.
+  tanzanite defconfig не задан (как в стоке: импорты `irq_to_desc`/`irq_set_irq_type`);
+  48 экспортов (`lpm_*`, `mtk_*sysfs_*`, tracepoints), 77 импортов.
+- **`mtk_lpm_dbg_common_v1_legacy`.** 18 объектов по glob `modules/debug/BUILD.bazel`:
+  `cpc_v3/{mtk_cpuidle_cpc,mtk_dbg_cpuidle_cpc}.o`, 13 `v1/*.o` (`lpm_dbg_cpuidle_*`,
+  `lpm_dbg_fs_common`, `lpm_dbg_logger`, `lpm_dbg_pm`, `lpm_dbg_rc_fs`, `lpm_dbg_timer`,
+  `lpm_dbg_trace`, `lpm_pwr_gs`, `mtk_cpupm_dbg`), `v1/gs/{lpm_pwr_gs_common,lpm_pwr_gs_dump_clk,
+  lpm_pwr_gs_dump_pmic}.o` (подкаталог `v1/cpc/` в glob BUILD не входит). Include: `-I$(src)`,
+  `inc`, `inc/lpm_trace_event`, `platform`, `mtk_lpm_fs`, `modules/include` (`lpm_dbg_common_v1.h`,
+  `gs/*`, `lpm_dbg_cpc_v3.h`, `mtk_cpupm_dbg.h`), `modules/debug`, `modules/debug/v1`,
+  `modules/debug/cpc_v3`, `-I$(DMP)/drivers/misc/mediatek/include`.
+  **Грабля `-DCONFIG_MTK_LPM_GS_DUMP_SUPPORT=1`** (только этому модулю): в
+  `v1/lpm_dbg_fs_common.c:50-58` (`spm_power_gs_dump`) единственный вызов `lpm_callee_get(...)`;
+  в стоке 305 флаг включён (импорт `lpm_callee_get_impl` есть, `mt_power_gs_dump_suspend` нет),
+  а в tanzanite defconfig `=n` и в `mgk_defs.mk` его нет — без флага RISK
+  (имп. 102/103, missing `lpm_callee_get_impl`). Разбор:
+  `/mnt/ssd/kernel-src/b07-misc-build/verify/lpm-dbg-risk.md`. `CONFIG_MTK_POWER_GS_LEGACY` и
+  `CONFIG_MTK_PMIC_NEW_ARCH` не заданы (как в стоке), `CONFIG_MTK_LPM_MT6983=1` уже есть.
+- **`mtk_lpm_dbg_mt6789_legacy`.** 9 объектов по glob `k6789/BUILD.bazel`: `dbg_fs.o dbg_init.o
+  dbg_power_gs.o dbg_spm_fs.o lpm_logger.o lpm_trace_event.o mtk_cg_array.o mtk_dcm_array.o
+  mtk_power_gs_6366_array.o`. Include: базовые (`inc`, `inc/lpm_trace_event` для
+  `<lpm_trace_event/lpm_trace_event.h>`/`TRACE_INCLUDE_PATH "."`, `platform`, `mtk_lpm_fs`,
+  `modules/include`, `modules/debug`, `modules/debug/v1`) + `modules/debug/k6789`,
+  `modules/debug/k6789/inc` (`<cond.h>`, `<lpm_pcm_def.h>`, `<lpm_spm_comm.h>`, `<pwr_ctrl.h>`,
+  `<spm_reg.h>`, `mtk_power_gs_array.h`), `-I$(DMP)/drivers/misc/mediatek/include`
+  (`<mt-plat/mtk_ccci_common.h>`). **`-DMTK_LPM_MODE_MODULE`** (local_defines BUILD.bazel
+  k6789: `dbg_init.c` под ним вызывает init-цепочку внутри `module_init(dbg_init)`).
+  `depends: mtk-lpm-dbg-common-v1-legacy,mtk-lpm-legacy`.
 - `emerald510` для `mtk_irtx_pwm`/`mtk_low_battery_throttling` (в status.tsv
   `tanzanite+emerald510`) не содержит их файлов → оба из tanzanite. `common.mk` — копия
   b06_misc с `include $(B07)/mgk_defs.mk`; `mgk_defs.mk` — из b06_misc (конфиг 2.27).
   `src/` — снимок `drivers/misc/mediatek/{cm_mgr_legacy_v1,flashlight,power_throttling,dvfsrc,
-  irtx,lpm_legacy,performance/perf_ioctl}`.
+  irtx,lpm_legacy,performance/perf_ioctl}` (общие каталоги донора скопированы целиком).
 
 ## Сборка
 
@@ -110,10 +138,10 @@ systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
 Юнит `emerald-kernel-mod`, clang r547379, `out/.config` 2.27 (6.12.30), `stock.symvers.all`.
 Стенд — `/mnt/ssd/kernel-src/b07-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), выходы —
 `b07-misc-build/stripped/*.ko`, лог — `b07-misc-build/build-YYYYMMDD.log` (последний:
-`build-20261226.log`, `BUILD_OK`, `ИТОГ: 10/10 OK`, все 10 модулей подпачек 1–2; выборочно —
-`build.sh mtk_composite mtk_lpm_legacy`). `build.sh` после сборки: `patch_exports_to_stock.py`,
-`patch_depends_to_stock.py`, `llvm-strip --strip-debug` → `stripped/`, затем
-`verify_mod.py --json` по каждому `.ko`, таблица «модуль: OK/RISK/FAIL
+`build-20261226.log`, `BUILD_OK`, `ИТОГ: 12/12 OK`, все 12 модулей подпачек 1–3; выборочно —
+`build.sh mtk_composite mtk_lpm_dbg_common_v1_legacy`). `build.sh` после сборки:
+`patch_exports_to_stock.py`, `patch_depends_to_stock.py`, `llvm-strip --strip-debug` →
+`stripped/`, затем `verify_mod.py --json` по каждому `.ko`, таблица «модуль: OK/RISK/FAIL
 (имп. / kCFI / эксп. / depends)» и строка `ИТОГ: N/N OK`.
 
 ## Проверка

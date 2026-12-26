@@ -5,6 +5,7 @@
 #   mtk_dvfsrc_helper, mtk_dynamic_loading_throttling.
 # Batch 2 (5 of 12): mtk_low_battery_throttling, mtk_ioctl_powerhal, mtk_ioctl_touch_boost,
 #   mtk_irtx_pwm, mtk_lpm_legacy.
+# Batch 3 (2 of 12): mtk_lpm_dbg_common_v1_legacy, mtk_lpm_dbg_mt6789_legacy.
 # Run inside the protected unit:
 #
 #   systemd-run --user --unit=emerald-kernel-mod --wait --collect --pipe \
@@ -15,7 +16,8 @@
 #   vendor_dlkm: mtk_cm_mgr_mt6789, mtk-composite (module mtk_composite),
 #     mtk_cpu_power_throttling, mtk_dynamic_loading_throttling,
 #     mtk_low_battery_throttling, mtk_ioctl_powerhal, mtk_ioctl_touch_boost,
-#     mtk_irtx_pwm, mtk-lpm-legacy (module mtk_lpm_legacy)
+#     mtk_irtx_pwm, mtk-lpm-legacy (module mtk_lpm_legacy),
+#     mtk-lpm-dbg-common-v1-legacy, mtk-lpm-dbg-mt6789-legacy
 #   vendor_ramdisk: mtk-dvfsrc-helper (module mtk_dvfsrc_helper)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -37,7 +39,7 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B07=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="mtk_cm_mgr_mt6789 mtk_composite mtk_cpu_power_throttling mtk_dvfsrc_helper mtk_dynamic_loading_throttling mtk_low_battery_throttling mtk_ioctl_powerhal mtk_ioctl_touch_boost mtk_irtx_pwm mtk_lpm_legacy"
+ALL="mtk_cm_mgr_mt6789 mtk_composite mtk_cpu_power_throttling mtk_dvfsrc_helper mtk_dynamic_loading_throttling mtk_low_battery_throttling mtk_ioctl_powerhal mtk_ioctl_touch_boost mtk_irtx_pwm mtk_lpm_legacy mtk_lpm_dbg_common_v1_legacy mtk_lpm_dbg_mt6789_legacy"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
@@ -48,7 +50,7 @@ module_dir() { case $1 in
   mtk_low_battery_throttling) echo "$1/drivers/misc/mediatek/power_throttling" ;;
   mtk_ioctl_powerhal|mtk_ioctl_touch_boost) echo "$1/drivers/misc/mediatek/performance/perf_ioctl" ;;
   mtk_irtx_pwm) echo "$1/drivers/misc/mediatek/irtx" ;;
-  mtk_lpm_legacy) echo "$1/drivers/misc/mediatek/lpm_legacy" ;;
+  mtk_lpm_legacy|mtk_lpm_dbg_common_v1_legacy|mtk_lpm_dbg_mt6789_legacy) echo "$1/drivers/misc/mediatek/lpm_legacy" ;;
 esac; }
 
 src_subtree() { case $1 in
@@ -59,11 +61,11 @@ src_subtree() { case $1 in
   mtk_low_battery_throttling) echo drivers/misc/mediatek/power_throttling ;;
   mtk_ioctl_powerhal|mtk_ioctl_touch_boost) echo drivers/misc/mediatek/performance/perf_ioctl ;;
   mtk_irtx_pwm) echo drivers/misc/mediatek/irtx ;;
-  mtk_lpm_legacy) echo drivers/misc/mediatek/lpm_legacy ;;
+  mtk_lpm_legacy|mtk_lpm_dbg_common_v1_legacy|mtk_lpm_dbg_mt6789_legacy) echo drivers/misc/mediatek/lpm_legacy ;;
 esac; }
 
 stock_dir() { case $1 in
-  mtk_cm_mgr_mt6789|mtk_composite|mtk_cpu_power_throttling|mtk_dynamic_loading_throttling|mtk_low_battery_throttling|mtk_ioctl_powerhal|mtk_ioctl_touch_boost|mtk_irtx_pwm|mtk_lpm_legacy) echo "$STOCK_DLKM" ;;
+  mtk_cm_mgr_mt6789|mtk_composite|mtk_cpu_power_throttling|mtk_dynamic_loading_throttling|mtk_low_battery_throttling|mtk_ioctl_powerhal|mtk_ioctl_touch_boost|mtk_irtx_pwm|mtk_lpm_legacy|mtk_lpm_dbg_common_v1_legacy|mtk_lpm_dbg_mt6789_legacy) echo "$STOCK_DLKM" ;;
   *) echo "$STOCK_RAMDISK" ;;
 esac; }
 
@@ -91,7 +93,7 @@ build_one() {
 prepare
 for m in $MODS; do build_one "$m"; done
 
-declare -A KO=( [mtk_cm_mgr_mt6789]=mtk_cm_mgr_mt6789 [mtk_composite]=mtk-composite [mtk_cpu_power_throttling]=mtk_cpu_power_throttling [mtk_dvfsrc_helper]=mtk-dvfsrc-helper [mtk_dynamic_loading_throttling]=mtk_dynamic_loading_throttling [mtk_low_battery_throttling]=mtk_low_battery_throttling [mtk_ioctl_powerhal]=mtk_ioctl_powerhal [mtk_ioctl_touch_boost]=mtk_ioctl_touch_boost [mtk_irtx_pwm]=mtk_irtx_pwm [mtk_lpm_legacy]=mtk-lpm-legacy )
+declare -A KO=( [mtk_cm_mgr_mt6789]=mtk_cm_mgr_mt6789 [mtk_composite]=mtk-composite [mtk_cpu_power_throttling]=mtk_cpu_power_throttling [mtk_dvfsrc_helper]=mtk-dvfsrc-helper [mtk_dynamic_loading_throttling]=mtk_dynamic_loading_throttling [mtk_low_battery_throttling]=mtk_low_battery_throttling [mtk_ioctl_powerhal]=mtk_ioctl_powerhal [mtk_ioctl_touch_boost]=mtk_ioctl_touch_boost [mtk_irtx_pwm]=mtk_irtx_pwm [mtk_lpm_legacy]=mtk-lpm-legacy [mtk_lpm_dbg_common_v1_legacy]=mtk-lpm-dbg-common-v1-legacy [mtk_lpm_dbg_mt6789_legacy]=mtk-lpm-dbg-mt6789-legacy )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
