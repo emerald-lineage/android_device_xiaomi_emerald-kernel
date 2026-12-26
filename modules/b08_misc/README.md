@@ -1,4 +1,4 @@
-# b08_misc — волна B08 (mtk-misc): подпачки 1–2 (10 из 12 модулей) — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b08_misc — волна B08 (mtk-misc): все 12 модулей из исходников — собраны, сверены, в дереве; НЕ прошиты (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_dlkm** — `mtk_lpm_plat_v1_legacy`
@@ -10,17 +10,19 @@
 **Подпачка 2 (5 из 12):** **vendor_ramdisk** — `mtk_mmdvfs_debug` (`mtk-mmdvfs-debug.ko`),
 `mtk_mmdvfs_ftrace` (`mtk-mmdvfs-ftrace.ko`), `mtk_printk_ctrl`; **vendor_dlkm** —
 `mtk_pwm` (`mtk-pwm.ko`), `mtk_qos` (dep `sspm_v3,mtk_dramc,emi,tinysys-scmi`).
-Остались 2 модуля B08 (подпачка 3): `mtk_pbm`, `mtk_perf_common`.
+**Подпачка 3 (2 из 12), vendor_dlkm:** `mtk_pbm` (dep
+`mtk_dynamic_loading_throttling,mtk_mdpm`) и `mtk_perf_common` (dep
+`mtk_qos,mtk-dvfsrc-helper,thermal_interface,cpufreq_sugov_ext,blocktag,mtk_gpu_hal`).
 Стоковые `.ko` для сверки — `stock-vramdisk` и `stock-dlkm/lib/modules`. Каталог назван
 `b08_misc`, а стенд — `/mnt/ssd/kernel-src/b08-misc-build/`: `modules/b08/`, `b08-build/`,
 `b08-image/` заняты волной B08 USB/UFS (25.12).
 
-**Подпачки 1–2: 10/10 модулей собраны (`BUILD_OK`, `ИТОГ: 10/10 OK`), сверены
-(`verify_mod.py` 10/10 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
-НЕ прошивались** — тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`,
-прошивка и телефонная проверка — после сборки оставшихся 2 модулей B08.
+**Все 12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены (`verify_mod.py` 12/12 OK)
+и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон НЕ прошивались** —
+тестовый образ (`vendor_boot` + `vendor_dlkm`), бэкап, ревью `install`, прошивка и
+телефонная проверка — следующий шаг.
 
-## Состав (подпачки 1–2, 10 модулей)
+## Состав (все 12 модулей)
 
 | Модуль | Раздел | Источник | Размер / sha256 (stripped) | verify_mod (имп. / kCFI / эксп. / depends) |
 |---|---|---|---|---|
@@ -34,12 +36,14 @@
 | `mtk_printk_ctrl` | vendor_ramdisk | tanzanite `.../mtprintk/mtk_printk_ctrl.c` | 24280 / `cc579f9c66be485af890b0670867c4e33b76b2a3eb44f05c060fa62305eec147` | OK: 21/21, 14/14 (0), 10/10, — |
 | `mtk_pwm` (modinfo `mtk_pwm`) | vendor_dlkm | tanzanite `.../pwm/` (`mtk_pwm.c` + `pwm_v2/mtk_pwm_hal.c`, `pwm_v2/include/mach/mtk_pwm_prv.h`) | 73224 / `628e11d8da4e5add0621b890312a0d14c797beabcdda3ebefe33f702d5a30c4b` | OK: 27/27, 87/87 (0), 5/5, — |
 | `mtk_qos` (modinfo `mtk_qos`) | vendor_dlkm | tanzanite `.../qos/` (6 `.c`: `mtk_qos_common.c`, `mtk_qos_bound.c`, `mtk_qos_sysfs.c`, `mtk_qos_share.c`, `qos-v6893.c`, `mtk_qos_scmi.c`) | 62904 / `ff7d187a52da7eccff0378b7a88443160f9e5a0e1bf71d9a5a05bff44b093613` | OK: 37/37, 64/64 (0), 33/33, `sspm_v3,mtk_dramc,emi,tinysys-scmi` |
+| `mtk_pbm` | vendor_dlkm | tanzanite `.../pbm/mtk_pbm.c` (+ `mtk_pbm.h`, `mtk_pbm_common.h`, `mtk_pbm_gpu_cb.h`) | 53024 / `bd9339c37b195172c55bb864b169906c3d967943148538f77d37b5c45257d20b` | OK: 54/54, 31/31 (0), 6/6, `mtk_dynamic_loading_throttling,mtk_mdpm` |
+| `mtk_perf_common` | vendor_dlkm | tanzanite `.../perf_common/` (4 `.c`: `perf_common.c`, `perf_tracker.c`, `perf_freq_tracker.c`, `perf_xmu.c`) | 122400 / `3d3baef412fc0e957948797ef94ee2a45c53be7ccb51b87cd4aee9910480f1ab` | OK: 91/91, 94/94 (0), 4/4, `mtk_qos,mtk-dvfsrc-helper,thermal_interface,cpufreq_sugov_ext,blocktag,mtk_gpu_hal` |
 
-**10/10 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
+**12/12 OK**: импорты 100 % (все CRC равны стоку), kCFI real-diff 0, экспорты совпадают
 (`patch_exports_to_stock.py`: `mtk_mmdvfs_debug` 2 — `mmdvfs_debug_ops_set`,
 `mmdvfs_debug_status_dump`; `mtk_qos` 2 — `qos_ipi_init`, `qos_ipi_recv_init`; у остальных
 0 CRC), `depends` и modinfo совпадают со стоком (`patch_depends_to_stock.py`: порядок у всех
-10 совпал без правки).
+12 совпал без правки).
 
 ## Отличия конфигурации и грабли
 
@@ -94,8 +98,26 @@
   с `qos-v6873`/legacy); **`-DMTK_SCMI`** (local_defines BUILD); include `-I$(src)`,
   `sspm/v3`, `tinysys_scmi`, `misc/mediatek/include`, `include/soc/mediatek`; в
   `mgk_defs.mk` `CONFIG_MTK_TINYSYS_SSPM_SUPPORT=1`, `TINYSYS_SSPM_V3=1`, `MTK_DRAMC=1`,
-  `MTK_EMI=1`, `MTK_TINYSYS_SCMI=1`; 32 экспорта (2 CRC пропатчено —
+  `MTK_EMI=1`, `MTK_TINYSYS_SCMI=1`; 33 экспорта (2 CRC пропатчено —
   `qos_ipi_init`/`qos_ipi_recv_init`), depends `sspm_v3,mtk_dramc,emi,tinysys-scmi`.
+- **`mtk_pbm`.** 1 объект (`mtk_pbm.c`, вместе с `mtk_pbm_common.h`/`mtk_pbm_gpu_cb.h`);
+  include `-I$(src)`, `power_throttling` (`mtk_dynamic_loading_throttling.h`), `mdpm`
+  (`mtk_mdpm.h`), `drivers/gpu/mediatek/gpufreq` (`mtk_gpufreq.h`), `gpueb`; конфиги
+  `CONFIG_MTK_PBM=1`, `MTK_MDPM=1`, `MTK_DYNAMIC_LOADING_POWER_THROTTLING=1`,
+  `MTK_GPUFREQ_V2=1` уже были; 6 экспортов, depends `mtk_dynamic_loading_throttling,mtk_mdpm`.
+- **`mtk_perf_common`: `-UCONFIG_MTK_GEARLESS_SUPPORT`.** 4 объекта (`perf_common.o`,
+  `perf_tracker.o`, `perf_freq_tracker.o`, `perf_xmu.o` — glob `**/*.c` BUILD); include
+  `-I$(src)`, `qos`, `sched`, `drivers/thermal/mediatek`, `cpufreq_v2/inc`,
+  `include/mt-plat`, `drivers/ufs`. Сток 305 собран без `CONFIG_MTK_GEARLESS_SUPPORT`
+  (в его импортах нет `is_wl_support`/`get_dsu_freq_state`; `is_wl_support` вообще не
+  экспортируется стоком → modpost undefined), при этом `CONFIG_MTK_CPUFREQ_SUGOV_EXT=1`
+  в стоке включён (есть `is_gearless_support`). В `mgk_defs.mk` GEARLESS=1 → `-U` в `mk`
+  `mtk_perf_common.mk` (ветка `perf_tracker.c:320` под `SUGOV_EXT && GEARLESS`). Остальные
+  конфиги уже были (`PERF_COMMON/TRACKER`, `DRAMC`, `QOS_FRAMEWORK`, `DVFSRC`,
+  `CPUFREQ_SUGOV_EXT`, `THERMAL_INTERFACE`, `CHARGER`, `BLOCK_IO_TRACER`,
+  `GPU_SWPM_SUPPORT`); `CONFIG_MEDIATEK_CPU_DVFS` не задан — как в стоке (нет
+  `mt_cpufreq_get_cur_freq`); 4 экспорта, depends
+  `mtk_qos,mtk-dvfsrc-helper,thermal_interface,cpufreq_sugov_ext,blocktag,mtk_gpu_hal`.
 - `common.mk` — из b07_misc (`include $(B08)/mgk_defs.mk`) + include-пути B08 (mmdebug,
   mdpm, pbm, sched/core_ctl, gpufreq); `mgk_defs.mk` — копия b07_misc (конфиг 2.27);
   `patch_depends_to_stock.py` — копия из b07_misc.
@@ -103,11 +125,13 @@
 ## Сборка и проверка
 
 Стенд `/mnt/ssd/kernel-src/b08-misc-build/` (`mods/`, `stripped/`, `verify/*.json`), лог
-`build-20261226.log` (`BUILD_OK`, `ИТОГ: 10/10 OK`), запуск — `build.sh` в защищённом
+`build-20261226.log` (`BUILD_OK`, `ИТОГ: 12/12 OK`), запуск — `build.sh` в защищённом
 юните (`systemd-run --user --unit=emerald-kernel-mod ... -p OOMScoreAdjust=800
 -p MemoryHigh=11G -p OOMPolicy=continue -p Nice=10 bash .../b08_misc/build.sh`).
-`verify_mod.py` 10/10 OK; `strip` в `stripped/`, `patch_exports_to_stock.py` (2 CRC у
+`verify_mod.py` 12/12 OK; `strip` в `stripped/`, `patch_exports_to_stock.py` (2 CRC у
 `mtk_mmdvfs_debug`, 2 у `mtk_qos`), `patch_depends_to_stock.py` (порядок зависит совпал у
-всех 10). Статус: подпачки 1–2 собраны, сверены, в дереве; НЕ прошиты; в `status.tsv`
-10 строк B08 — `verified` (правит оркестратор). Подготовка подпачки 2 —
-`/mnt/ssd/kernel-src/b08-misc-build/prep-sub2.md`.
+всех 12). Первая сборка 11/12: `mtk_perf_common` падал на modpost `is_wl_support
+undefined` — исправлено `-UCONFIG_MTK_GEARLESS_SUPPORT` (подготовка подпачки —
+`/mnt/ssd/kernel-src/b08-misc-build/prep-sub3.md`). Статус: все 12 собраны, сверены,
+в дереве; НЕ прошиты; в `status.tsv`
+12 строк B08 — `verified` (правит оркестратор).
