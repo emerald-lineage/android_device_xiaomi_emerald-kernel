@@ -1,10 +1,13 @@
-# b15 — волна B15 (группа other), 3 подпачки (12 модулей): все 12 собраны и сверены (11 OK + 1 RISK принят), не прошиты
+# b15 — волна B15 (группа other), 3 подпачки (12 модулей): 12/12 `tested` (собраны, сверены, прошиты и проверены на телефоне)
 
-Статус: **B15 — подпачки 1–3 (12 модулей) собраны и сверены 26.12.2026
+Статус: **B15 — 12/12 `tested` (собраны и сверены 26.12.2026, прошиты и
+проверены на телефоне 26.12.2026 17:42–17:45; PASS, регрессий нет).**
+Подпачки 1–3 (12 модулей) собраны 26.12.2026
 (17:01, 17:10 и 17:26; подпачка 3 пересобрана 17:34 после включения
-`-DFTS_TS_ADD`; `4/4 OK` + `4/4 OK` + `3/4 OK` (+1 RISK, принят к ревьюеру) =
-`11/12 OK`), `.ko` подпачек 1–2 разложены в дерево, подпачка 3 — в
-`sub3-ko/` (раскладку сделает оркестратор), на телефон не прошиты.**
+`-DFTS_TS_ADD`; `4/4 OK` + `4/4 OK` + `3/4 OK` (+1 RISK, принят) =
+`11/12 OK`), `.ko` разложены в дерево (`vendor_ramdisk/` 11 файлов,
+`vendor_dlkm/` 3 файла), прошиты (`b15-image/`) и проверены на телефоне
+(12/12 `Live`, 12/12 sha256 MATCH).**
 Подпачка 1 (4/4 OK): `pinctrl_mtk_v2`, `pinctrl_mt6789`,
 `pinctrl_mtk_common_v2_debug`, `reset_ti_syscon` — все `vendor_ramdisk`.
 Подпачка 2 (4/4 OK): `reboot_mode`, `syscon_reboot_mode` (оба
@@ -170,19 +173,81 @@ MTK-, ни в XOS-варианте; наш модуль использует gpi
 **`snd_soc_fs1815`:** имя `.ko` — `snd-soc-fs1815.ko` (как в стоке),
 раздел `vendor_dlkm`; снимок emerald510 (`v4.0.9-a`), адаптирован под 6.12 и
 исправлен prototype в `fsm_i2c.c` (`fsm_mutex_lock/unlock` → `(void)`),
-подробно — `prep-sub3.md`. Раскладка `.ko` в дерево для подпачки 3 —
-оркестратор (файлы в `sub3-ko/`).
+подробно — `prep-sub3.md`. `.ko` подпачки 3 разложены в дерево:
+`vendor_ramdisk/` 3 файла (`rpmb.ko`, `rpmb-mtk.ko`, `spi-mt65xx.ko`) +
+`vendor_dlkm/` 1 файл (`snd-soc-fs1815.ko`); всего в дереве по B15 — 11
+ramdisk и 3 dlkm.
+
+## Прошивка и проверка на телефоне (26.12.2026, PASS)
+
+Образы `/mnt/ssd/kernel-src/b15-image/` (база — установленный B14, снят с
+телефона; `README.txt`, `notes.md`, `images.sha256`, `build.log`, `flash.log`):
+- `vendor_boot-b15.img` — `8460f1491f11032ea2d56cd665ce25c7a3e8e74fa00704049097b09f7e52ac56`
+  (67 108 864 Б; 11 ramdisk-модулей: `pinctrl-mtk-v2`, `pinctrl-mt6789`,
+  `pinctrl-mtk-common-v2_debug`, `reset-ti-syscon`, `reboot-mode`,
+  `syscon-reboot-mode`, `rtc-mt6397`, `sec-rng`, `rpmb`, `rpmb-mtk`,
+  `spi-mt65xx`).
+- `vendor_dlkm-b15.img` — `cba7ef4ff23d822c9b27022814e2848dc2e09312ccdbd3ffbbf454bd95c0842e`
+  (53 395 456 Б; 3 dlkm-модуля: `reboot-mode`, `syscon-reboot-mode`,
+  `snd-soc-fs1815`). Партиция 53 260 288 → **53 395 456**, resize
+  `fastboot resize-logical-partition vendor_dlkm_a 53395456`.
+- Бэкап/откат B14 — `/mnt/hdd/emerald-backups/kit-20261226-b15/`
+  (`vendor_boot_a-b14-base.img` `9e77eb0f…`, `vendor_dlkm_a-b14-base.img`
+  `aa9c422d…`, `SHASUMS.txt`; откат + resize обратно 53 260 288).
+- Прошивка 26.12 ~17:41, слот `_a`: `vendor_boot_a` из bootloader
+  (`fastboot flash vendor_boot_a`), `vendor_dlkm_a` из fastbootd (resize +
+  `fastboot flash vendor_dlkm_a`); boot 17:42. Проверка — 17:44–17:45, build
+  2.27, userdebug, adb root.
+
+Проверка (`~/projects/emerald-build/logs/phone/2026-12-26-1745-b15-test/`,
+`summary.txt`):
+- **12/12 `Live`**, **12/12 sha256 MATCH**: 3 dlkm `.ko` на
+  `/vendor_dlkm/lib/modules/*.ko` против `b15-build/all-ko` — 3/3; 11 ramdisk
+  `.ko` — из `vendor_boot_a` (read-only dd, sha `8460f149…`) — 11/11.
+- **initcall:** 10/12 `returned 0` (`rpmb`, `sec_rng`, `pinctrl_mt6789`,
+  `pinctrl_mtk_common_v2_debug`, `rtc_mt6397`, `spi_mt65xx`, `rpmb_mtk`,
+  `reset_ti_syscon`, `syscon_reboot_mode`, `snd_soc_fs1815`); `pinctrl_mtk_v2`
+  (библиотека, refcnt 27) и `reboot_mode` (библиотека, refcnt 1, holder
+  `syscon_reboot_mode`) — без initcall, загружены/Live; ошибок dmesg 0.
+- dmesg: Oops=0, BUG=0, kCFI=0, panic=0, hung task=0, WARNING=5 / Call
+  trace=5 — тот же набор, что B13/B14; новых ошибок от B15 нет. logcat:
+  FATAL EXCEPTION=0, ANR=0; dropbox: новых падений/ANR нет; crashbuf: `MI_RIC`
+  SIGABRT — pre-existing (как в B14).
+- **Регрессии:** 48/48 prev-модулей `Live` (B14/B13/B12/B11 — по 12/12).
+- Функционально: **SPI (RISK `spi_mt65xx`)** — `spi_mt65xx` Live (refcnt 1,
+  holder `xiaomi_spi_tee`), 6 `spi_master` `spi0..spi5` probe `returned 0`,
+  ошибок `pad_num does not match`/`cs_gpiods`/`spi.*fail` = 0; **touch (FTS на
+  spi1)** — `[FTS_TS] probe success` (V4.1 20230424, SPI-2 BUS), fw upgrade OK,
+  `input4/input5` (`fts_ts`/`fts_ts,pen`, `/dev/input/event3,event4`), dumpsys
+  input видит TOUCH_SCREEN/TOUCH_MT и Raw Touch Axis; **rpmb/rpmb_mtk** —
+  initcall 0/0, `[rpmb] rpmb_init start/end`, `/dev/rpmb0`,
+  `/sys/class/rpmb`, refcnt `rpmb`=2, `rpmb_mtk`=1, TEEService rpmb state
+  0x16; **pinctrl** — `pinctrl_mt6789` probe 0 (10005000.pinctrl, eint 160
+  pins), `pinctrl_mtk_common_v2_debug` initcall 0, `pinctrl_mtk_v2` Live
+  refcnt 27, `reset_ti_syscon` initcall 0 refcnt 4; **rtc** — `mt6397-rtc`
+  зарегистрирован как `rtc0` (`/dev/rtc0`, `since_epoch` идёт); **audio** —
+  `snd_soc_fs1815` initcall 0 (21 мс), card0 `mt6789-mt6366`; **reboot** —
+  `syscon_reboot_mode` initcall 0, probe `10007000.watchdog:reboot-mode`
+  `returned 0`; **sec_rng** — initcall 0, probe `hwrng` 0, `/dev/hw_random`,
+  `rng_current=hwrng`.
+- Базовое: `/data` f2fs rw, `wlan0` UP, battery 100 %, 3 камеры
+  (`/dev/video0/1/2`), `system_server`/`surfaceflinger` OK, zram/swap активен,
+  thermal status 0. Итог: **B15 PASS, 12/12 `tested`**.
+
+RISK `spi_mt65xx` (2 лишних импорта стока `desc_to_gpio`/`devm_gpio_request`,
+crc-diff 0, extra 0 — поведение не меняет, у нас gpiod API) и `-DFTS_TS_ADD`
+**приняты**: на телефоне spi0..spi5 probe OK, FTS-тач работает;
+подтверждение — на аудите.
 
 ## Статус в status.tsv
 
-`/mnt/ssd/kernel-src/mod-kit/status.tsv` при сборке не изменялся; 8 модулей
-подпачек 1–2 отмечены `verified`, 4 модуля подпачки 3 — пока `source`
-(подаются на ревью; `verified` — после аудита, обновит оркестратор). Всего:
-367 `tested`, 8 `verified`, 5 `built`, 8 `source`, 10 `closed`.
+`/mnt/ssd/kernel-src/mod-kit/status.tsv`: все 12 модулей B15 — `tested`.
+Всего: **379 `tested`, 0 `verified`, 5 `built`, 4 `source`, 10 `closed`**.
 
 ## Дальше
 
-Раскладка `.ko` подпачки 3 из `sub3-ko/` в дерево (`vendor_ramdisk/` 3 +
-`vendor_dlkm/` 1) — оркестратор; ревью `commit`/`install` (в т.ч. RISK
-`spi_mt65xx`), тестовые образы `b15-image/`, прошивка и проверка на телефоне.
-Итог волны B15: 12/12 (11 OK + 1 RISK к ревьюеру).
+B15 закрыта (12/12 `tested`). Следующий — batch **B16** (4 модуля, группа
+`other`, все `source`): `system_heap`, `teeperf`, `timer_mediatek`,
+`xiaomi_spi_tee`; затем 5 `built` с batch `-` (`gt9916`, Mali trio,
+`mtk_peak_power_budget` — ждут волны/телефона). Каталог `modules/b16` и
+стенд `b16-build` ещё не созданы.
