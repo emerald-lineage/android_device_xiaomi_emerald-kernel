@@ -1,4 +1,4 @@
-# b11_core — волна B11 (core-kernel): подпачки 1–3 (12 из 12 модулей) собраны и сверены (26.12)
+# b11_core — волна B11 (core-kernel): подпачки 1–3 (12 из 12 модулей) собраны, сверены, прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`
 и `Xiaomi_Kernel_OpenSource`). **Подпачка 1 (5 модулей):** **vendor_ramdisk** — `zsmalloc`
@@ -17,9 +17,9 @@ camera/wlan (`modules/b11`, стенд `/mnt/ssd/kernel-src/b11-build/`); сте
 `/mnt/ssd/kernel-src/b11-core-build/` (`mods/`, `stripped/`, `verify/`).
 
 **Статус: все 12/12 модулей волны B11 собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены
-(`verify_mod.py` 12/12 OK) и лежат в дереве (`vendor_ramdisk`/`vendor_dlkm`). В сборку/образ
-ещё не включены (не закоммичено, на оборудование не ставится). Ожидает волнового
-образа/телефона.**
+(`verify_mod.py` 12/12 OK), лежат в дереве (`vendor_ramdisk`/`vendor_dlkm`), прошиты
+волновым образом и проверены на телефоне 26.12 (12/12 `Live`, слот `_a`); коммиты
+`1f3fefe`, `a44cfc5`, `cbd71ff` (запушены). В `status.tsv` все 12 → `tested`.**
 
 Раскладка при установке (волновой образ): **vendor_ramdisk** —
 `{zsmalloc,zram,arm_dsu_pmu,8250_mtk,sec}.ko`; **vendor_dlkm** —
@@ -240,5 +240,34 @@ json — `verify/*.json`.
 ## Следующий шаг
 
 Все 12 `.ko` разложены (`vendor_ramdisk` 5, `vendor_dlkm` 9 — `arm_dsu_pmu` и `sec` в обоих
-разделах), код/`mk`/`build.sh` готовы, но не закоммичены. Дальше — закоммитить `modules/b11_core`
-и новые `.ko`, затем волновой образ и проверка на телефоне. До этого модули никуда не ставятся.
+разделах), код/`mk`/`build.sh` закоммичены (`1f3fefe`, `a44cfc5`, `cbd71ff`), волновой образ
+собран, прошит и проверен на телефоне 26.12 (12/12 `Live`). Волна закрыта.
+
+## Проверка на телефоне (26.12, ~14:07, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12 ~14:05: `vendor_boot_a` =
+`2c9a6f27dcbf3c8ba5aa2add9e5ca8fe7dcea445a3e6c80fb0eb15d90db10c34` (67 108 864 Б) из
+bootloader; `vendor_dlkm_a` =
+`c7946893a4d05caa6800efb1790c62a0897f9911662cda76146778c195a9f85f` (51 462 144 Б) из
+fastbootd с `resize-logical-partition vendor_dlkm_a 51462144` (раздел вырос
+49 135 616 → 51 462 144; база B10 — `vendor_boot_a e38d0dae…`, `vendor_dlkm_a 5588e3be…`).
+Образы — `/mnt/ssd/kernel-src/b11-core-image/` (`vendor_dlkm-b11-core.img`,
+`vendor_boot-b11-core.img`). Бэкап/откат B10 —
+`/mnt/hdd/emerald-backups/kit-20261226-b11/` (`vendor_boot_a-b10-base.img` `e38d0dae…`,
+`vendor_dlkm_a-b10-base.img` `5588e3be…`, `SHASUMS.txt`; откат — `vendor_boot_a` из
+bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 49135616).
+
+- Телефон: `24.0-20261222-UNOFFICIAL-emerald`, userdebug, `adb root`; `boot_completed=1`;
+  **12/12 B11 `Live`** (`zsmalloc`, `zram`, `arm_dsu_pmu`, `8250_mtk`, `sec`, `cfg80211`,
+  `rfkill`, `pmsr`, `uload_ind`, `vdec_fmt`, `vip_engine`, `widevine_driver`); **12/12 initcall
+  `returned 0`**; 9 `.ko` в `/vendor_dlkm/lib/modules` совпали sha256 со сборкой
+  (`zsmalloc fb4c58a8`, `zram fead9d0f`, `arm_dsu_pmu 54f8b2f4`, `8250_mtk 744e45b2`,
+  `sec ce859058`, `cfg80211 5eee6125`, `rfkill 07a3fa2f`, `pmsr 3ae69bb6`, `uload_ind 0ba1e1c6`,
+  `vdec-fmt c1290592`, `vip_engine a2e70f5d`, `widevine_driver a3e1a2e8`) — 9 dlkm в
+  `/vendor_dlkm/lib/modules` (включая `arm_dsu_pmu` и `sec`), 5 ramdisk `.ko` (`zsmalloc`,
+  `zram`, `arm_dsu_pmu`, `8250_mtk`, `sec`) подтверждены в образе (cpio) и Live/initcall 0
+  (на телефоне `/lib/modules` нет — как в B09/B10).
+- dmesg: Oops 0, BUG 0, kCFI 0, 5 WARNING (те же, что в B09/B10); logcat FATAL/ANR 0
+  (известный `MI_RIC`), новых падений в dropbox нет. Wi-Fi `wlan0` UP `192.168.1.238`,
+  battery 100 % `Charging` USB, `system_server` работает. Логи —
+  `~/projects/emerald-build/logs/phone/2026-12-26-1415-b11-core-test/`.
