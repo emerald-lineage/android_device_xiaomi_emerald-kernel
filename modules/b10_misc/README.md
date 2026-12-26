@@ -1,4 +1,4 @@
-# b10_misc — волна B10 (mtk-misc): 12 модулей из 12 — собраны, сверены, в дереве; НЕ прошиты (26.12)
+# b10_misc — волна B10 (mtk-misc): все 12 модулей из 12 — собраны, сверены, в дереве, прошиты и проверены на телефоне (26.12)
 
 Замена стоковых модулей 305 сборкой из исходников tanzanite 6.12 (`MTK_kernel_device_modules`).
 **Подпачка 1 (5 из 12):** **vendor_ramdisk** — `rt4831a_drv` (`rt4831a_drv.ko`, dep
@@ -16,9 +16,10 @@
 волной B10 connectivity/IOMMU (25.12).
 
 **Подпачки 1–3: 12/12 модулей собраны (`BUILD_OK`, `ИТОГ: 12/12 OK`), сверены
-(`verify_mod.py` 12/12 OK) и лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`); **на телефон
-НЕ прошивались** — телефонный тест (тестовый образ `vendor_boot` + `vendor_dlkm`, бэкап, ревью
-`install`, прошивка) ожидает волнового образа B10.
+(`verify_mod.py` 12/12 OK), лежат в дереве** (`vendor_dlkm/`, `vendor_ramdisk/`) и
+**прошиты/проверены на телефоне** 26.12 (12/12 `Live`, слот `_a`); коммиты `f69a12c`
+(подпачка 1), `2090736` (подпачка 2), `70e754a` (подпачка 3), все `port: adapt mtk-misc
+modules (batch B10)`. В `status.tsv` все 12 → `tested`.
 
 ## Состав (подпачки 1–3)
 
@@ -178,5 +179,34 @@
 `/mnt/ssd/kernel-src/b10-misc-build/prep-sub1.md`, `prep-sub2.md`, `prep-sub3.md`; разборы
 правок — `verify/tinysys-scmi-fix.md`, `verify/touch-boost-fix.md`,
 `verify/trusted-mem-risk.md`.
-Статус: собраны, сверены, в дереве; НЕ прошиты (ожидает волнового образа B10);
-в `status.tsv` строки B10 — `verified` (правит оркестратор).
+Статус: собраны, сверены, в дереве, прошиты и проверены на телефоне 26.12 (12/12 `Live`);
+в `status.tsv` все 12 — `tested`.
+
+## Проверка на телефоне (26.12, ~13:33, слот `_a`, 2.27, userdebug)
+
+Прошито 26.12 ~13:31: `vendor_boot_a` =
+`e38d0daeb092ebc5bca450e6df4237ef72d41eb91bf14b08e21dfd56fd76e10c` (67 108 864 Б) из
+bootloader; `vendor_dlkm_a` =
+`5588e3bed46a041ed9c307f8a370203cb809d2975e260e26c1f759b720fa3e14` (49 135 616 Б) из
+fastbootd с `resize-logical-partition vendor_dlkm_a 49135616` (раздел вырос
+47 992 832 → 49 135 616; база B09 — `vendor_boot_a a76a410a…`, `vendor_dlkm_a ef66646d…`).
+Образы — `/mnt/ssd/kernel-src/b10-misc-image/`. Бэкап/откат B09 —
+`/mnt/hdd/emerald-backups/kit-20261226-b10/` (`vendor_boot_a-b09-base.img` `a76a410a…`,
+`vendor_dlkm_a-b09-base.img` `ef66646d…`, `SHASUMS.txt`; откат — `vendor_boot_a` из
+bootloader, `vendor_dlkm_a` из fastbootd с resize обратно 47992832).
+
+- `boot_completed=1`, `Enforcing`, `userdebug`, `adb root`; **12/12 B10 `Live`** + 12 B09
+  `Live`; **12/12 initcall `returned 0`** (`rt4831a_drv`, `tinysys_scmi`, `tms_device_modules`,
+  `sspm_v3`, `scp`, `sensorhub`, `trusted_mem`, `subaf`, `sub2af`, `trace_mmstat`, `simtray`,
+  `touch_boost`); 10 `.ko` в `/vendor_dlkm/lib/modules` совпали sha256 со сборкой
+  (`scp 015dfcb7`, `sensorhub 5a364ed8`, `simtray 1c2801c6`, `sspm_v3 2d90c572`,
+  `sub2af 32f3e168`, `subaf 4119e570`, `touch_boost 9c920d0e`, `trusted_mem 876c9727`,
+  `tms_device_modules d69ca5e1`, `trace_mmstat ba83e261`; суффикс сборки `c7175c20`). 2
+  ramdisk `.ko` (`rt4831a_drv` `bdf41746`, `tinysys-scmi` `c72280ad`) подтверждены в образе
+  (cpio) и Live/initcall 0 (на телефоне путей `/lib/modules` и `/vendor_ramdisk` нет — как
+  в B09).
+- dmesg: Oops 0, BUG 0, kCFI 0, hung task 0, 5 WARNING (те же, что в B09: regulator core,
+  proc_register, device_create_file, e2fsck linker, eBPF); logcat FATAL/ANR 0 (известный
+  `MI_RIC`), новых падений в dropbox нет (panic 6/hung task 0 как в B09). Wi-Fi `wlan0` UP
+  `192.168.1.238`, battery 100 % `Charging` USB, thermal 0. Логи —
+  `~/projects/emerald-build/logs/phone/2026-12-26-1345-b10-misc-test/`.
