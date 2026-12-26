@@ -33,7 +33,7 @@ modules (batch B10)`. В `status.tsv` все 12 → `tested`.
 | `sub2af` | vendor_dlkm | tanzanite `.../lens/vcm/proprietary/sub2/` (`sub2_lens.c` + `common/ak7371af/AK7371AF.c`) | 40744 / `32f3e16818ed021de0b9b9e347c8e364b97c8c35e23530db709c22f044c20387` | OK: 41/41, 22/22 (0), 0/0, — |
 | `subaf` | vendor_dlkm | tanzanite `.../lens/vcm/proprietary/sub/` (`sub_lens.c` + 13 AF-драйверов) | 88568 / `4119e570e9c72f25e3efa0904358d0f725313f03fdf0a428ca2e1ccccfec1a3f` | OK: 42/42, 67/67 (0), 0/0, — |
 | `tinysys_scmi` (KO `tinysys-scmi.ko`) | vendor_ramdisk | tanzanite `.../tinysys_scmi/` (`tinysys-scmi-drv.c`, `tinysys.c`) | 28616 / `c72280ada9853555b28b051e65f64e4a8265015d2e926d3815b3cc6da1289781` | OK: 13/13, 19/19 (0), 6/6, — |
-| `tms_device_modules` | vendor_dlkm | tanzanite `.../nfc/tmsdrv/` (7 `.c`: `tms_common`, `nfc/{nfc_common,nfc_driver}`, `guidev/guide_driver`, `debuger/{logger,debuger,checker}`; `ese/` не собирается) | 110752 / `d69ca5e1188a8dd59604e6485d20a15389c731d585ed5278ad1629a07e440f99` | OK: 91/91, 62/62 (0), 0/0, `nfc_i2c` |
+| `tms_device_modules` | vendor_dlkm | tanzanite `.../nfc/tmsdrv/` (7 `.c`: `tms_common`, `nfc/{nfc_common,nfc_driver}`, `guidev/guide_driver`, `debuger/{logger,debuger,checker}`; `ese/` не собирается) | 110752 / `572d6ecd1dc90141c588f3cc80d91a4dd5cf1eb7cd122c4248c53829cabab8ec` | OK: 91/91, 62/62 (0), 0/0, `nfc_i2c` |
 | `touch_boost` | vendor_dlkm | tanzanite `.../performance/touch_boost/touch_boost.c` (+ `.h`, `touch_boost_trace_event.h`) | 67632 / `9c920d0e0b81085e4890d0010c1218d5397fa2723b5a3a851bfb6b37fd7e21b5` | OK: 71/71, 49/49 (0), 0/0, `mtk_ioctl_touch_boost` |
 | `trace_mmstat` | vendor_dlkm | tanzanite `.../mmstat/trace_mmstat.c` | 45152 / `ba83e26177a9ee4b6e605a5e9cbefdb16433d6442a61ba0918ece6ae6b12ecc3` | OK: 53/53, 21/21 (0), 0/0, `mtk_gpu_hal` |
 | `trusted_mem` | vendor_dlkm | tanzanite `.../trusted_mem/` (18 `.c`, не-FFA `tmem_carveout_heap.c`) | 158248 / `876c97279f20f6e13745381830fe6ba26e8af281bb1effdb172b93f5113ce2fe` | OK: 73/73, 143/143 (0), 18/18, `iommu_gz,mcDrvModule-ffa,gz_tz_system` |
@@ -162,6 +162,13 @@ modules (batch B10)`. В `status.tsv` все 12 → `tested`.
   `nfc_i2c_dev_probe/remove/suspend/resume` (внешние из `nfc_i2c.ko` B09, symvers-строки
   в `stock.symvers.all`) → depends `nfc_i2c`. `CONFIG_TMS_ESE_DEVICE`/`CONFIG_TMS_NFC_DEVICE`
   не заданы. 0 экспортов, имп. 91/91, kCFI 62/62.
+  **Фикс NFC (27.12, 3f73b6f):** `GUIDEDEV_NAME` в `guide_driver.h` — `"nxp,sn-nci"` (в
+  tanzanite `"tms,nfc"`), как у DT emerald (`3-0028` compatible `nxp,sn-nci`); с `"tms,nfc"`
+  guide-driver не биндился и `/dev/nq-nci` не появлялся. Пересобран под B17 (до-122 настройки:
+  `OUT=out`, `SYMVERS=stock305/stock.symvers.all`, clang r547379, без `GKI122`/`STABLE`;
+  стенд `/mnt/ssd/kernel-src/b17-tms-build/`): `verify_mod.py` OK (имп. 91/91, kCFI 62/62
+  real-diff 0, depends `nfc_i2c`), vermagic `6.12.30-4k-g6e872b4863d6`,
+  sha256 `572d6ecd…`, 110752 Б.
 - **`trace_mmstat`.** 1 объект `trace_mmstat.c`; include `-I$(src)`;
   `CONFIG_MMSTAT_TRACER=1` (161), `CONFIG_MTK_GPU_SUPPORT=1` (290), `CONFIG_ZSMALLOC=1` (716)
   уже в `mgk_defs`; `CONFIG_MTK_ION` не задан (в стоке `dmabuf_pool`, не `ion`). 0 экспортов,
