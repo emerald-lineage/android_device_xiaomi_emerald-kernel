@@ -6,6 +6,15 @@
 #   pinctrl_mtk_common_v2_debug (pinctrl-mtk-common-v2_debug.ko,
 #     dep pinctrl-mtk-v2),
 #   reset_ti_syscon (reset-ti-syscon.ko, dep —).
+# B15 sub-batch 2 (4 modules, other):
+#   reboot_mode (reboot-mode.ko, vendor_dlkm+vendor_ramdisk, dep —;
+#     stock .ko identical in both sections, verified against stock-vramdisk),
+#   syscon_reboot_mode (syscon-reboot-mode.ko, vendor_dlkm+vendor_ramdisk,
+#     dep reboot-mode; stock .ko identical in both sections),
+#   rtc_mt6397 (rtc-mt6397.ko, vendor_ramdisk, dep —; MTK variant of source),
+#   sec_rng (sec-rng.ko, vendor_ramdisk, dep —).
+# Default (no args) builds sub-batch 2 only; sub-batch 1 modules stay
+# available when passed as arguments (all 8 mk files/sources are prepared).
 # Build from the sources in src/, patch exported CRCs to the stock 305 values,
 # reorder modinfo depends to stock, strip debug info and verify each .ko.
 # Run inside the protected unit:
@@ -22,7 +31,7 @@ B=${BUILD:-/mnt/ssd/kernel-src/b15-build}
 mkdir -p "$B"
 LOG=${LOG:-$B/build-$(date +%Y%m%d).log}
 exec > >(tee "$LOG") 2>&1
-echo "=== $(date '+%F %T') b15 sub1 build"
+echo "=== $(date '+%F %T') b15 sub2 build"
 OUT=${OUT:-/mnt/ssd/kernel-src/out}
 DMP=${DMP:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_device_modules}
 MKM=${MKM:-/mnt/ssd/kernel-src/tanzanite/MTK_kernel_modules}
@@ -35,16 +44,26 @@ export PATH=/home/ramdll/lineage/prebuilts/clang/host/linux-x86/clang-r547379/bi
 export B15=$HERE DMP MKM DEVICE_MODULES_PATH=$DMP
 
 MD=$SRC/MTK_kernel_device_modules
-ALL="pinctrl_mtk_v2 pinctrl_mt6789 pinctrl_mtk_common_v2_debug reset_ti_syscon"
+XOS=$SRC/Xiaomi_Kernel_OpenSource
+ALL="reboot_mode syscon_reboot_mode rtc_mt6397 sec_rng"
+OLD_ALL="pinctrl_mtk_v2 pinctrl_mt6789 pinctrl_mtk_common_v2_debug reset_ti_syscon"
+MK_ALL="$ALL $OLD_ALL"
 MODS=${@:-$ALL}
 
 module_dir() { case $1 in
   pinctrl_mtk_v2|pinctrl_mt6789|pinctrl_mtk_common_v2_debug) echo "$1/MTK_kernel_device_modules/drivers/pinctrl/mediatek" ;;
   reset_ti_syscon) echo "reset_ti_syscon/MTK_kernel_device_modules/drivers/reset" ;;
+  reboot_mode) echo "reboot_mode/Xiaomi_Kernel_OpenSource/drivers/power/reset" ;;
+  syscon_reboot_mode) echo "syscon_reboot_mode/Xiaomi_Kernel_OpenSource/drivers/power/reset" ;;
+  rtc_mt6397) echo "rtc_mt6397/MTK_kernel_device_modules/drivers/rtc" ;;
+  sec_rng) echo "sec_rng/MTK_kernel_device_modules/drivers/char/hw_random" ;;
 esac; }
 
 stock_dir() { case $1 in
+  # reboot_mode/syscon_reboot_mode: stock .ko sha256 identical in stock-vramdisk
+  # and stock-dlkm; verified once against stock-vramdisk.
   pinctrl_mtk_v2|pinctrl_mt6789|pinctrl_mtk_common_v2_debug|reset_ti_syscon) echo "$STOCK_RAMDISK" ;;
+  reboot_mode|syscon_reboot_mode|rtc_mt6397|sec_rng) echo "$STOCK_RAMDISK" ;;
 esac; }
 
 prepare() {
@@ -63,7 +82,19 @@ prepare() {
   d=$B/mods/$(module_dir reset_ti_syscon); mkdir -p "$d"
   cp "$MD/drivers/reset/reset-ti-syscon.c" "$d/"
 
-  for m in $ALL; do
+  d=$B/mods/$(module_dir reboot_mode); mkdir -p "$d"
+  cp "$XOS/drivers/power/reset/reboot-mode.c" "$d/"
+
+  d=$B/mods/$(module_dir syscon_reboot_mode); mkdir -p "$d"
+  cp "$XOS/drivers/power/reset/syscon-reboot-mode.c" "$d/"
+
+  d=$B/mods/$(module_dir rtc_mt6397); mkdir -p "$d"
+  cp "$MD/drivers/rtc/rtc-mt6397.c" "$d/"
+
+  d=$B/mods/$(module_dir sec_rng); mkdir -p "$d"
+  cp "$MD/drivers/char/hw_random/sec-rng.c" "$d/"
+
+  for m in $MK_ALL; do
     cp "$HERE/mk/$m.mk" "$B/mods/$(module_dir $m)/Makefile"
   done
 }
@@ -84,7 +115,7 @@ for m in $MODS; do build_one "$m"; done
 
 # Rewrite modinfo 'depends' to the stock module's string when the token set
 # matches but the order differs (mt6789/debug: depends pinctrl-mtk-v2).
-declare -A KO=( [pinctrl_mtk_v2]=pinctrl-mtk-v2 [pinctrl_mt6789]=pinctrl-mt6789 [pinctrl_mtk_common_v2_debug]=pinctrl-mtk-common-v2_debug [reset_ti_syscon]=reset-ti-syscon )
+declare -A KO=( [pinctrl_mtk_v2]=pinctrl-mtk-v2 [pinctrl_mt6789]=pinctrl-mt6789 [pinctrl_mtk_common_v2_debug]=pinctrl-mtk-common-v2_debug [reset_ti_syscon]=reset-ti-syscon [reboot_mode]=reboot-mode [syscon_reboot_mode]=syscon-reboot-mode [rtc_mt6397]=rtc-mt6397 [sec_rng]=sec-rng )
 for m in $MODS; do
   n=${KO[$m]}; ko=$B/mods/$(module_dir $m)/$n.ko
   stock=$(stock_dir $m)/$n.ko
