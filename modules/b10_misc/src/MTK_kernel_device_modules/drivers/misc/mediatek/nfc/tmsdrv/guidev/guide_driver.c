@@ -293,12 +293,14 @@ static int guidev_dev_probe(struct i2c_client *client)
     /* step7 : match nfc chip info */
     if (nfc_hw_check(guidev->client, guidev->tms)) {
         chip_type = TMS_NFC;
-    } else if (other_nfc_match(guidev->client, guidev->tms)) {
-        guidev->tms->vendor = "other";
-        chip_type = OTHER_NFC;
     } else {
-        guidev->tms->vendor = "unknown";
-        TMS_ERR("No chip to match, use default %d\n", chip_type);
+        /* Stock 305 goes straight to the NXP PN557 driver for a non-TMS chip.
+         * other_nfc_match() expects a 0x0A CORE_RESET_NTF, while PN557 sends
+         * 0x09 (60 00 09 02 ...), so it never matches and the probe falls back
+         * to the TMS driver, which leaves no /dev/nq-nci for the NXP HAL. */
+        guidev->tms->vendor = "pn557";
+        chip_type = OTHER_NFC;
+        TMS_INFO("pn557 %d\n", chip_type);
     }
 
     /* step7 : Match and probe driver */
