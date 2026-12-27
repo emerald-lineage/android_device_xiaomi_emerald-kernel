@@ -2,6 +2,26 @@
 
 Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global `OS3.0.305.0.WNFMIXM`.
 
+## Ветка `gki-6.12.122` — тестовая сборка 122
+
+`Image.lz4` — GKI 6.12.122, release `6.12.122-4k-ge7bfa0cef142` (собрано из `android16-6.12.122`,
+`out-122-rel`; фикс дедлока `f_fs` 819b718d2, 4 Rust-объекта через clang r547379); распакованный
+`Image` sha256 `cb040ab3bcf814e9af2000e4ef8f6004b159b34dd42ca2324c8d65fc47f62a43`, 42 588 672 Б.
+`vendor_ramdisk/*.ko` (201) и `vendor_dlkm/*.ko` (199) — все внешние модули пересобраны под 122
+(vermagic `6.12.122-4k-ge7bfa0cef142`, `llvm-strip --strip-debug`; кит `/mnt/ssd/kernel-src/k122-images/`).
+`vendor_ramdisk` — `metis`/`mi_schedule` убраны, `modules.load.recovery` 198→196; `vendor_dlkm` —
+175 прежних + 24 новых из `gpu_stack/`/`sched_stack/`/`g2_stack/` (`cpufreq_sugov_ext`, `fpsgo`, `ged`,
+`met`, `met_*` 8, `mtk_core_ctl`, `mtk_fpsgo_v3`, `mtk_gpu_hal`, `mtk_gpu_power_throttling`,
+`mtk_gpu_qos`, `mtk_gpufreq_mt6789`, `mtk_gpufreq_wrapper_legacy`, `mtk_perf_ioctl`, `powerhal_cpu_ctrl`,
+`scheduler`, `task_turbo`); `modules.load` 183→180 (убраны `metis`, `mi_schedule`, `mtk-swpm-dbg-v6789`),
+`modules.dep`/`modules.alias`/`modules.softdep` регенерированы и лежат рядом с `.ko` в `vendor_dlkm/`
+(их берёт `device/xiaomi/emerald/patch-images.py`). Закрытые 10 `.ko` (`binder_gki`, `millet_*`,
+`metis`, `mi_schedule`, `mtk-swpm-dbg-v6789`) остаются в образе vendor_dlkm физически, но не в
+`modules.load`. `dtb/mt6789.dtb`, `dtbo.img`, `kernel-uapi-headers.tar.gz` — сток 305 (без изменений).
+
+Таблица ниже описывает содержимое ветки `main` (GKI 6.12.30) — в `gki-6.12.122` те же пути, но
+файлы ядра и модулей — 122.
+
 | File | Source |
 |---|---|
 | `Image.lz4` | stock `boot.img` kernel; byte-identical to Google GKI `6.12.30-android16-5-g6e872b4863d6`, ci.android.com build 13847919 `kernel_aarch64/Image.lz4` (md5 bf551ed6a18163c862bb278c57d98735) |
@@ -14,10 +34,10 @@ Prebuilt kernel for Xiaomi emerald, taken unmodified from stock HyperOS 3 Global
 | `vendor_ramdisk/ft3683g.ko` | FT3683G из emerald510 (B133), та же сборка, что в `vendor_dlkm/` (recovery-копия) |
 
 vendor_dlkm, system_dlkm and odm_dlkm images are not here: the device tree ships the stock partition images
-(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with 160 modules replaced, see below), so their modules come with them.
+(`BOARD_PREBUILT_*IMAGE`; vendor_dlkm with 199 modules replaced, see below), so their modules come with them.
 Note that zram/zsmalloc exist in both vendor_ramdisk and system_dlkm with different contents (as on stock).
 
-`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec,thermal_interface,ft3683g,audio_ipi,mt6358-accdet,ts_scp_common,tui-common,xiaomi,mt6789-mt6366,mtk-btcvsd,mtk-scp-audiocommon,mtk-scp-ultra,mtk-scp-vow,mtk-sp-spk-amp,richtek_spm_cls,snd-soc-audiodsp-common,snd-soc-aw87xxx,snd-soc-mt6366,snd-soc-mt6789-afe,board_temp,ccci_auxadc,md_cooling_all,mi_thermal_message,snd-soc-mtk-common,snd-soc-mtk-scp-ultra,snd-soc-rt5512,snd-soc-tfa98xx,switch_class,pmic_temp,thermal-generic-adc,thermal_trace,clk-disable-unused,fhctl,c2k_usb,c2k_usb_f_via_atc,c2k_usb_f_via_ets,c2k_usb_f_via_modem,mtk_u_ether,mtk_usb_f_rndis,musb_boost,iommu_gz,bt_drv_connac1x,connadp,connfem,iommu_test,cam_qos,camera_dip_isp6s,camera_fdvt_isp51,camera_isp,fmradio_drv_mt6631_6635,gps_drv_stp,gps_pwr,mac80211,mddp,wlan_drv_gen4m_6789,wmt_chrdev_wifi,wmt_drv,camera_mem,camera_rsc_isp6s,cmdq-sec-drv,devmpu,imgsensor_isp6s,adsp,archcounter_timesync,atf_logger,btif_drv,camera_eeprom,mtk_tinysys_ipi,ccci_ccif,ccci_dpmaif,ccci_fsm_scp,ccci_md_all,ccci_util_lib,ccidvfs,ccmni,cpudvfs,cpuqos_v3,elliptic-ultrasound,flashlight,flashlights-mt6789,gz_ipc_mod,gz_irq_mod,gz_log_mod,gz_main_mod,gz_trusty_mod,gz_tz_system,gz_virtio_mod,hf_manager,iorap2,lm3643,load_track,main2af,main3af,mainaf,mcupm,mdp_drv_mt6789,mi_rmap_efficiency,mtk_bp_thl,mtk_battery_oc_throttling,mtk_apu_power_throttling,mtk_cm_ipi_legacy_v1,mtk_cm_mgr_legacy_v1,mtk_cm_mgr_mt6789,mtk-composite,mtk_cpu_power_throttling,mtk_dynamic_loading_throttling,mtk_low_battery_throttling,mtk_ioctl_powerhal,mtk_ioctl_touch_boost,mtk_irtx_pwm,mtk-lpm-legacy,mtk-lpm-dbg-common-v1-legacy,mtk-lpm-dbg-mt6789-legacy,mtk-lpm-plat-v1-legacy,mtk_md_power_throttling,mtk_mdpm,mtk-pwm,mtk_qos,mtk_pbm,mtk_perf_common,mtk-ssc,mtk-ssc-dbg-v2,mtk-swpm-legacy,mtk-swpm-dbg-common-v1-legacy,mtk-vow,nfc_i2c,perf_helper,rps_perf,scp,sensorhub,simtray,sspm_v3,sub2af,subaf,touch_boost,trusted_mem,tms_device_modules,trace_mmstat,arm_dsu_pmu,cfg80211,rfkill,sec,pmsr,uload_ind,vdec-fmt,vip_engine,widevine_driver,libarc4,binder_prio,mi_wmark,mtk_heap_debug,mtk_jpeg,mtk-cqdma,mtk_rpmsg_mbox,mtk_sec_heap}.ko`
+`vendor_dlkm/{soc_temp_lvts,backlight_cooling,mtk_disp_sec,thermal_interface,ft3683g,audio_ipi,mt6358-accdet,ts_scp_common,tui-common,xiaomi,mt6789-mt6366,mtk-btcvsd,mtk-scp-audiocommon,mtk-scp-ultra,mtk-scp-vow,mtk-sp-spk-amp,richtek_spm_cls,snd-soc-audiodsp-common,snd-soc-aw87xxx,snd-soc-mt6366,snd-soc-mt6789-afe,board_temp,ccci_auxadc,md_cooling_all,mi_thermal_message,snd-soc-mtk-common,snd-soc-mtk-scp-ultra,snd-soc-rt5512,snd-soc-tfa98xx,switch_class,pmic_temp,thermal-generic-adc,thermal_trace,clk-disable-unused,fhctl,c2k_usb,c2k_usb_f_via_atc,c2k_usb_f_via_ets,c2k_usb_f_via_modem,mtk_u_ether,mtk_usb_f_rndis,musb_boost,iommu_gz,bt_drv_connac1x,connadp,connfem,iommu_test,cam_qos,camera_dip_isp6s,camera_fdvt_isp51,camera_isp,fmradio_drv_mt6631_6635,gps_drv_stp,gps_pwr,mac80211,mddp,wlan_drv_gen4m_6789,wmt_chrdev_wifi,wmt_drv,camera_mem,camera_rsc_isp6s,cmdq-sec-drv,devmpu,imgsensor_isp6s,adsp,archcounter_timesync,atf_logger,btif_drv,camera_eeprom,mtk_tinysys_ipi,ccci_ccif,ccci_dpmaif,ccci_fsm_scp,ccci_md_all,ccci_util_lib,ccidvfs,ccmni,cpudvfs,cpuqos_v3,elliptic-ultrasound,flashlight,flashlights-mt6789,gz_ipc_mod,gz_irq_mod,gz_log_mod,gz_main_mod,gz_trusty_mod,gz_tz_system,gz_virtio_mod,hf_manager,iorap2,lm3643,load_track,main2af,main3af,mainaf,mcupm,mdp_drv_mt6789,mi_rmap_efficiency,mtk_bp_thl,mtk_battery_oc_throttling,mtk_apu_power_throttling,mtk_cm_ipi_legacy_v1,mtk_cm_mgr_legacy_v1,mtk_cm_mgr_mt6789,mtk-composite,mtk_cpu_power_throttling,mtk_dynamic_loading_throttling,mtk_low_battery_throttling,mtk_ioctl_powerhal,mtk_ioctl_touch_boost,mtk_irtx_pwm,mtk-lpm-legacy,mtk-lpm-dbg-common-v1-legacy,mtk-lpm-dbg-mt6789-legacy,mtk-lpm-plat-v1-legacy,mtk_md_power_throttling,mtk_mdpm,mtk-pwm,mtk_qos,mtk_pbm,mtk_perf_common,mtk-ssc,mtk-ssc-dbg-v2,mtk-swpm-legacy,mtk-swpm-dbg-common-v1-legacy,mtk-vow,nfc_i2c,perf_helper,rps_perf,scp,sensorhub,simtray,sspm_v3,sub2af,subaf,touch_boost,trusted_mem,tms_device_modules,trace_mmstat,arm_dsu_pmu,cfg80211,rfkill,sec,pmsr,uload_ind,vdec-fmt,vip_engine,widevine_driver,libarc4,binder_prio,mi_wmark,mtk_heap_debug,mtk_jpeg,mtk-cqdma,mtk_rpmsg_mbox,mtk_sec_heap}.ko` (в ветке `gki-6.12.122` — плюс 24 модуля GPU/met/планировщика из раздела выше, всего 199)
 are modules as built (clang r547379, then `llvm-strip --strip-debug` like the stock modules); device/xiaomi/emerald
 patch-images.py puts them into vendor_dlkm.img in place of the stock ones. Sources:
 `modules/soc_temp_lvts/` (LVTS: resume fix), `modules/display_stack/` (display stack P2: backlight_cooling,
