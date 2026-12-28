@@ -604,7 +604,8 @@ static int chargerpump_policy_state_enable_chargerpump(struct chargerpump_policy
 		policy->initial_vbus_flag = false;
 		cnt = 0;
 		charger_set_term(policy->charger, false);
-		cpu_latency_qos_add_request(&cp_qos_request, 50);
+		if (!cpu_latency_qos_request_active(&cp_qos_request))
+			cpu_latency_qos_add_request(&cp_qos_request, 50);
 		hq_info("enable cp successful!\n");
 	}
 out:

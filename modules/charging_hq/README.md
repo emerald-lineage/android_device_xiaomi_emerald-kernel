@@ -35,6 +35,16 @@ M=<каталог> KBUILD_EXTRA_SYMBOLS=<symvers> modules -j4` (clang r547379), 
 `CONFIG_PD_BATTERY_SECRET=1`, `CONFIG_XM_CHG_ANIMATION=1`; у `mt6358_battery` —
 `CONFIG_PMIC_LBAT_SERVICE=1`).
 
+**28.12, фикс турбо-зарядки (test_122_1):** все нужные struct-влияющие define продублированы во
+все собираемые `build.sh` Kbuild hq_chg (`wave/charger_class` — `XIAOMI_SMART_CHG`,
+`XM_FG_I2C_ERR`, `TCPC_CLASS`, `USB_POWER_DELIVERY`; `fuelgauge`, `charger_policy`,
+`nu_charger/*`, `sc_charger/*`, `main_chg` — весь набор из 8; `b01/hq_chg/charger_class` и
+`common` — копии заголовков без сборки). До правки `wave/charger_class` собирался с `TCPC_CLASS/USBPD`
+(фикс #1), а провайдеры `chargerpump_ops` (`nu2115`, `sc8541_charger`,
+`subpmic_chargerpump`) — без `XIAOMI_SMART_CHG`/`XM_FG_I2C_ERR`: структура ops была короче на
+2 указателя, `get_cp_workmode` читал мусор → Oops при включении charge pump. Тест-образ
+`/mnt/ssd/kernel-src/test-122-turbo/vendor_boot-turbo2.img` (`29f9e50a…`).
+
 ## Адаптации 5.10 → 6.12 / сток 305
 
 - `platform_driver.remove`/`i2c_driver.remove` → `void`, `i2c` probe без `id_table` и `.probe`
@@ -62,33 +72,33 @@ M=<каталог> KBUILD_EXTRA_SYMBOLS=<symvers> modules -j4` (clang r547379), 
 
 | Файл | Размер | sha256 |
 |---|---|---|
-| hq_adapter_class.ko | 25952 | `38ee483b95c2916b86616750834a0973b28442c4c35e504b1464c029d1e68e1f` |
-| hq_charger_class.ko | 40928 | `c94d70f961b51fe3c9c554ef91e225f7b38b786b3d545500451270cca1bbb3b8` |
-| hq_cp_class.ko | 24560 | `8c77e37a9871556f9cab4d0b01741adad55a13ea64c4ebbe1cb93b875d5b9230` |
-| hq_fg_class.ko | 20480 | `2ec4c713c813510e0d0eb9e973bc799f6efdde42560484d61497f23029f66f91` |
-| hq_led_class.ko | 20656 | `63d9143efbc5310b32b723b336439abb95996d552f7c97f13dc04b7297814893` |
-| hq_notify.ko | 19232 | `415d3401636b434eed0ea4ae78ad8a38c221ec4ed16bec0a559d2c670e83f716` |
-| hq_voter.ko | 36808 | `7b517dd0f4c9368a9f12441e7f0bd1f19c79c5135503224ee25df0cfa2930f7a` |
-| xm_adapter_class.ko | 38584 | `0db7aac6283323f90c0c5dbc0897128166c73bee3c427d907abefb1fce159f3e` |
-| bq28z610.ko | 97248 | `eb7cda88ee00a3bc42ce762775a4d8348db8f0334e83235eceaf8cdbc2b3febb` |
-| hq_cp_policy.ko | 47776 | `52c481adce2b8635b925bf9de263ec298a04ed69f74375a87d8ce6ca645f071b` |
-| hq_pd_adapter.ko | 23880 | `dc018bfc7a3388cf6750aad12fd6fde03be5e26c8207223b37c5872ee7705572` |
-| hq_qc_policy.ko | 33704 | `e6c171340a03edb854ea6a5a3ce9c1c5c42febfa938e6fb11c42200e868b7ee7` |
-| main_chg.ko | 165008 | `fd3200bd159ef8a374e99b9f7f01d1b6093d679dd5a7b2e4cec2777527482ccd` |
-| mt6358_battery.ko | 637808 | `6d49649da822a7049f3baf2f1295717fa5dc0de399279aa84bc22ca21315ef2d` |
-| mtk_battery_manager.ko | 75816 | `1cdc36aca4b6cdaa7c4e2b4c7aab50f224902c5a8d2d7f59f54f44045b37262f` |
-| mtk_chg_type_det.ko | 24680 | `7ce677312fe86c558aa704bf553e28595d5de2eab26ec7c2495439ddc8f991cf` |
-| nu2115.ko | 68256 | `e62dfb7f1d44946167ccbf6ee7b15671861627ebf28f8f0abb0fe7f7745646c5` |
-| sc8541_charger.ko | 44736 | `86d22653ca167f11c54e707c292426798ae19a7d9b30cdc6f320a6c15322b3ac` |
-| soft_bc12.ko | 22304 | `cc98fd490cfeef2e362a8d9df6008b4e87b2b078abea2632d5089fb6dd9e966b` |
-| subpmic_base.ko | 28520 | `0d8a2dce04a75445f41937e5dbc6d71ef4ae40364daef47d3cc6ccd58611b683` |
-| subpmic_charger.ko | 83752 | `97238830148bf46d9056292121c1e97fa7c3f7f6e6128c87e0a36ba209a81687` |
-| subpmic_chargerpump.ko | 17288 | `67ea93a683fb641b2c05d36048de2d3ae82bfc421fb4a535771b8153bba91812` |
-| subpmic_cid.ko | 18040 | `a0dff165970dcd7e9016cd5d40739ce51d5b1e8da1498194c6c2a4974ad06e89` |
-| subpmic.ko | 28224 | `5e2515c84416ba76c5edfffa15cc162567f6295df1be00557b62a49345b5f9ba` |
-| subpmic_nu.ko | 129224 | `d39c6bcfcb10caf91068d9ff29db43e00171b1201d42cee869d71e351dd68dbc` |
-| xm_chg_dfs.ko | 46640 | `8ec34f501a63c4b14adb78dbd7abb06b14111b7bfa9f61b5eefb5b5e5aeeb07e` |
-| xm_pd_adapter.ko | 37928 | `c10e38ac1f850a57cd8badbf4d68c8a74d9527a9321175dd68225b7f57db2d0a` |
+| hq_adapter_class.ko | 26616 | `a452495b0d74bed97137d051b3dd3725305d56a71e747411acebeefffe956f97` |
+| hq_charger_class.ko | 46752 | `484fb3a998b9d3e4423e6ed387cdb9cd80ba933eaf70351e9451a8b3cc986840` |
+| hq_cp_class.ko | 26120 | `5ff186d7794ebb587e392d6e98416d3c298a46aff7471e43f5fa7354b602be58` |
+| hq_fg_class.ko | 21448 | `42649856ea0638cd075453764c70e1fea1c1e18a6343d208f08181eca7c98916` |
+| hq_led_class.ko | 21680 | `bb18bb328321dce918c2c5bc10ccdc5d1f03249d44bea8d486b695b03c3c445d` |
+| hq_notify.ko | 20016 | `655c7d45c7d1ac68ec4dc587b51eba3893630657cbfe7f8459c8d2b755ab3441` |
+| hq_voter.ko | 41432 | `5483616399816a2d45198a12e337c19fd2830d93e654a5a89558674d6416f76a` |
+| xm_adapter_class.ko | 51656 | `ce826ab3edad11668e22a77160978e5accc049b61a4e1440cdd706142eb02265` |
+| bq28z610.ko | 111984 | `3b17e2db747c4d97ea9ba56997b7b42e257f3c37c0412e1a711fa86d8c628559` |
+| hq_cp_policy.ko | 68536 | `39bb633d0697c711369518bb02a5e0747c34ec6d3faea151ea8e47ac8d89313a` |
+| hq_pd_adapter.ko | 32808 | `73af19f8b57ca248d04fbc1bbe08b0fbe009848d34d5b17e204265b665d2b4c0` |
+| hq_qc_policy.ko | 37096 | `3c26a28d8924177c617cb7dffe692cfc0a76da22ed3bfb4a56a8a809d17b7972` |
+| main_chg.ko | 203088 | `f5403f19c2012db715edab252f9ce6ca14773397c46bd368f17fa7ba59d22710` |
+| mt6358_battery.ko | 693488 | `d92d88d6468a0b2734ef71dc75e3c1987f0731213da86f3bc5ccfa03452e35fc` |
+| mtk_battery_manager.ko | 109000 | `3073ecee15838c3c36f03f23c95a1f903515ce2d880dae0c1c24390697b1929e` |
+| mtk_chg_type_det.ko | 31144 | `b425626356de1efd912ca2fc3658cb1ac89dccacbe23bbea20cafabe11bd334f` |
+| nu2115.ko | 79016 | `7877dc9d76bfeb3c335d92e70585d076d78de4aaf3ab2624c7f1e63ac422ab6d` |
+| sc8541_charger.ko | 53304 | `b15d986b6fd658f4a085f029d7986337239f466c177b3681fa241fb6d3798db5` |
+| soft_bc12.ko | 26304 | `44b41782741c30f2a4e2e47f57822128146ce0e62edf37cfd57def99e1d80182` |
+| subpmic_base.ko | 29784 | `a6c72892b17214a067681ab9ad19f4c52b000260a46026a9d9d231eb0f6a24fd` |
+| subpmic_charger.ko | 114224 | `620efadc6197d9ea8086edddcc80dba12622c4aac9df8cbe0047782df34474dd` |
+| subpmic_chargerpump.ko | 20232 | `16effb3f3d72600a424afc40cb11e0929a883b9ae60a1ef65765b14d4209fc18` |
+| subpmic_cid.ko | 33744 | `7720ffb0b9d609ba796a523f6f9634a42d4a57c73f42aa57490025c320cfb821` |
+| subpmic.ko | 29800 | `5431494d3e6d622d3a042267207191ed274afd9b4b509968c4519f1bea2deae5` |
+| subpmic_nu.ko | 142592 | `a892260fa0b0d22a5f6bf725af1254b6b18913748c266e650f1d8376709db358` |
+| xm_chg_dfs.ko | 74752 | `05d74c53a0602fc37d11485a85a97ed170dd37021f7d67bb3dadd0d92eb5d3d6` |
+| xm_pd_adapter.ko | 48784 | `8da69c0e7b99b1616e39074943b1890fbfe4388b439052cdedb8d5d8917a0747` |
 
 ## Тест на телефоне (25.12, 2.27)
 
