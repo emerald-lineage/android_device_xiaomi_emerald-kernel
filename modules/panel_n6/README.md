@@ -8,6 +8,11 @@ Both fixes are in the source:
   FOD wake takes the last non-zero brightness;
 - **B115 (n6-42):** `panel_set_lhbm_fod()` always uses the `0x51 01 47` local-HBM enable path (the
   `lhbm_enter_*_max` branch >326 omits `0x51`; the three tables were removed from the source).
+- **B134 (n6-42):** `mi_disp_panel_update_lhbm_reg()` no longer writes the fixed `0x51=0x0147` (327)
+  or `0x63=0` when `bl_level > normal_max_bl`. Below 326 `0x51=327` with `0x63=cost_alpha_set[bl]`
+  (gamma(bl/327)) reproduces the requested brightness; above 326 `0x63` must stay saturated at
+  `0x3ff` and the table's `0x51` entry is rewritten to the current `bl_level` (and back to `0x0147`
+  below), so LHBM ON/OFF on FOD keeps the global brightness unchanged (no 9–14 % dip/flash).
 
 ## Source and ABI
 
@@ -56,6 +61,9 @@ Built modules (stripped, in `vendor_ramdisk/`):
 1031e106e69fa7ef255541989397b910c481ff59664b617e92c1fa762c1d671d  panel-n6-41-02-0b-dsc-vdo.ko  (294 104 B)
 85bb95febc454fc82faf15218e46eb1f69ed859337f50978caa0ade991907268  panel-n6-42-0d-0a-dsc-vdo.ko  (278 032 B)
 ```
+B134 (29.12, test_122_2): `panel-n6-42-0d-0a-dsc-vdo.ko` `c65d6656fd6c826a756278f12dc3f2de0988577489cb553896cb48474554a722`
+(378 904 B, `llvm-strip --strip-debug`; imports 50/50 и kCFI 36/36 без изменений, __versions совпадают
+с модулем test_122_2).
 
 ## Phone test (24.12, 2.27 test vendor_boot)
 

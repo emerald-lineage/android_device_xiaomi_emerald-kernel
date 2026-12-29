@@ -1042,6 +1042,7 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 {
 	u8 alpha_buf[2] = {0};
 	u8 bl_tb[2] = {0};
+	int alpha_idx;
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 start */
 	if(!dsi) {
 		pr_err("%s:panel is NULL\n", __func__);
@@ -1052,12 +1053,14 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 	if (bl_level >= 0) {
 		bl_tb[0] = (bl_level >> 8) & 0xFF;
 		bl_tb[1] = bl_level & 0xFF;
-		if (bl_level < normal_max_bl) {
-		alpha_buf[0] = (cost_alpha_set[bl_level] >> 8) & 0xff;
-		alpha_buf[1] = cost_alpha_set[bl_level] & 0xff;
+		/* B134: cost_alpha_set[326] == 0x3ff; never leave 0x63=0 at
+		 * bl_level >= normal_max_bl (alpha scales 0x51=327 back to the
+		 * requested brightness only below normal_max_bl). */
+		alpha_idx = bl_level < normal_max_bl ? bl_level : normal_max_bl;
+		alpha_buf[0] = (cost_alpha_set[alpha_idx] >> 8) & 0xff;
+		alpha_buf[1] = cost_alpha_set[alpha_idx] & 0xff;
 		pr_info("[%d] alpha_buf[0] = %02hhx, alpha_buf[1] = %02hhx\n",
 					type, alpha_buf[0],  alpha_buf[1]);
-        	}
 	} else {
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 start */
 		pr_err("The backlight level wrong!\n");
@@ -1067,16 +1070,41 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 start */
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 start */
 /* N6 code for HQ-305059 by zhengjie at 2023/11/6 start */
+	/* B134: above normal_max_bl the table's fixed 0x51=0x0147 (327) is wrong:
+	 * 0x63 is saturated at 0x3ff there, so 0x51 itself carries the brightness.
+	 * Rewrite the table's 0x51 entry to the current bl_level (same value the
+	 * DDIC already has) so LHBM ON/OFF no longer dims/brightens the panel. */
 	switch (type) {
 	case TYPE_WHITE_1200:
+		if (bl_level > normal_max_bl) {
+			local_hbm_normal_white_1200nit[0].para_list[0] = bl_tb[0];
+			local_hbm_normal_white_1200nit[0].para_list[1] = bl_tb[1];
+		} else {
+			local_hbm_normal_white_1200nit[0].para_list[0] = 0x01;
+			local_hbm_normal_white_1200nit[0].para_list[1] = 0x47;
+		}
 		local_hbm_normal_white_1200nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_white_1200nit[3].para_list[1] = alpha_buf[1];
 		break;
 	case TYPE_WHITE_200:
+		if (bl_level > normal_max_bl) {
+			local_hbm_normal_white_200nit[0].para_list[0] = bl_tb[0];
+			local_hbm_normal_white_200nit[0].para_list[1] = bl_tb[1];
+		} else {
+			local_hbm_normal_white_200nit[0].para_list[0] = 0x01;
+			local_hbm_normal_white_200nit[0].para_list[1] = 0x47;
+		}
 		local_hbm_normal_white_200nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_white_200nit[3].para_list[1] = alpha_buf[1];
 		break;
 	case TYPE_GREEN_500:
+		if (bl_level > normal_max_bl) {
+			local_hbm_normal_green_500nit[0].para_list[0] = bl_tb[0];
+			local_hbm_normal_green_500nit[0].para_list[1] = bl_tb[1];
+		} else {
+			local_hbm_normal_green_500nit[0].para_list[0] = 0x01;
+			local_hbm_normal_green_500nit[0].para_list[1] = 0x47;
+		}
 		local_hbm_normal_green_500nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_green_500nit[3].para_list[1] = alpha_buf[1];
 		break;
