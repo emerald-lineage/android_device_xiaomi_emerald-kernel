@@ -6,13 +6,15 @@ Both fixes are in the source:
 
 - **B109:** `lcm_setbacklight_cmdq()` no longer overwrites `last_bl_level` with 0 on screen-off, so
   FOD wake takes the last non-zero brightness;
-- **B115 (n6-42):** `panel_set_lhbm_fod()` always uses the `0x51 01 47` local-HBM enable path (the
-  `lhbm_enter_*_max` branch >326 omits `0x51`; the three tables were removed from the source).
-- **B134 (n6-42):** `mi_disp_panel_update_lhbm_reg()` no longer writes the fixed `0x51=0x0147` (327)
-  or `0x63=0` when `bl_level > normal_max_bl`. Below 326 `0x51=327` with `0x63=cost_alpha_set[bl]`
-  (gamma(bl/327)) reproduces the requested brightness; above 326 `0x63` must stay saturated at
-  `0x3ff` and the table's `0x51` entry is rewritten to the current `bl_level` (and back to `0x0147`
-  below), so LHBM ON/OFF on FOD keeps the global brightness unchanged (no 9–14 % dip/flash).
+- **B137 (n6-42, вместо B115/B134):** выше `normal_max_bl` (326) снова используются стоковые
+  таблицы 305 `lhbm_enter_1200nit_max` / `_200nit_max` / `_g500nit_max` (`0x63=0x3ff`, без `0x51`
+  и без хвоста `0xf0 aa 10` + `0xd0 84 35`), но перед ними `0x51` пишется отдельной DSI-командой
+  (`lhbm_write_backlight`): на пробуждении из doze LHBM может опередить `set_backlight`, а без
+  `0x51` область отпечатка тёмная (B115, `GF_ERROR_PREPROCESS_FAILED`). Ниже/равно 326 —
+  обычная таблица `0x51=0x0147` + `0x63=cost_alpha_set[bl]` (как в стоке). B115 (ветка всегда с
+  `0x51=0x0147` + alpha=0) и B134 (`0x51=bl_level` в таблице + `0x63=0x3ff`, с хвостом `d0 84 35`)
+  откачены: B115/B136 давали затемнение 9–14 %, B134/B136 — `errno=1011` на `bl_level>326`
+  (порог подтверждён 30.12: 322 → 9/9, >326 → 0/11).
 
 ## Source and ABI
 
@@ -53,8 +55,9 @@ unit (`emerald-kernel-mod`), same kernel out tree as `soc_temp_lvts`:
 Before loading, compare with the stock modules from `vendor_ramdisk` history:
 `../soc_temp_lvts/ko_versions.py` and `cfi_hashes.py` (imports 50/50 CRC equal, kCFI 36/36 common
 functions hash diffs 0, `panel_elvss_control` `0x1b83c534`, `init_module` `0x6fbb3035`); the `.data`
-section (`ext_params` `0x10338`) is byte-for-byte equal to stock for n6-41 (n6-42 differs only by the
-removed B115 `lhbm_enter_*_max` tables).
+section (`ext_params` `0x10338`) is byte-for-byte equal to stock for n6-41; for n6-42 the
+`lhbm_enter_*_max` tables are back since B137 (byte-for-byte as stock 305; `0x51` is sent beforehand
+by `lhbm_write_backlight`).
 
 Built modules (stripped, in `vendor_ramdisk/`):
 ```
@@ -63,7 +66,11 @@ Built modules (stripped, in `vendor_ramdisk/`):
 ```
 B134 (29.12, test_122_2): `panel-n6-42-0d-0a-dsc-vdo.ko` `c65d6656fd6c826a756278f12dc3f2de0988577489cb553896cb48474554a722`
 (378 904 B, `llvm-strip --strip-debug`; imports 50/50 и kCFI 36/36 без изменений, __versions совпадают
-с модулем test_122_2).
+с модулем test_122_2). B137 (30.12, тестовый
+`vendor_boot-fod-b137.img`): `panel-n6-42-0d-0a-dsc-vdo.ko`
+`1e30586ccf74dc766753ebc2bfbc54f21409e00322f5ffdffd0e2cb44e3aa495` (383 488 B; imports 50/50 и
+kCFI общих 36/36 совпадают с B134, добавлена 1 прямая функция `lhbm_write_backlight`, __versions
+совпадают с B134/122_6).
 
 ## Phone test (24.12, 2.27 test vendor_boot)
 

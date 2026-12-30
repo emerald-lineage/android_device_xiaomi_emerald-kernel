@@ -208,6 +208,32 @@ static struct LCM_setting_table local_hbm_normal_green_500nit[] = {
 	{0xf0, 02, {0xaa, 0x10}},
 	{0xd0, 02, {0x84, 0x35}},
 };
+/* B137: stock-305 high-brightness (>326) local-HBM tables. Unlike the normal
+ * tables they do not touch 0x51 (it is written beforehand by a separate
+ * command, see lhbm_write_backlight, because on doze wake LHBM may run before
+ * set_backlight and without 0x51 the FOD area stays dark, B115) and have no
+ * trailing 0xf0/0xd0 pair; alpha is fixed at 0x3ff. */
+static struct LCM_setting_table lhbm_enter_1200nit_max[] = {
+	{0xf0, 02, {0xaa, 0x13}},
+	{0xc5, 06, {0x02, 0xd2, 0x02, 0x81, 0x03, 0x3b}},
+	{0x63, 02, {0x03, 0xff}},
+	{0x62, 01, {0x03}},
+	{0x53, 01, {0x20}},
+};
+static struct LCM_setting_table lhbm_enter_200nit_max[] = {
+	{0xf0, 02, {0xaa, 0x13}},
+	{0xc5, 06, {0x01, 0xe7, 0x01, 0xb4, 0x02, 0x28}},
+	{0x63, 02, {0x03, 0xff}},
+	{0x62, 01, {0x03}},
+	{0x53, 01, {0x20}},
+};
+static struct LCM_setting_table lhbm_enter_g500nit_max[] = {
+	{0xf0, 02, {0xaa, 0x13}},
+	{0xc5, 06, {0x00, 0x00, 0x02, 0x40, 0x00, 0x00}},
+	{0x63, 02, {0x03, 0xff}},
+	{0x62, 01, {0x03}},
+	{0x53, 01, {0x20}},
+};
 static struct LCM_setting_table local_hbm_normal_off[] = {
 	{0x62, 01, {0x00}},
 	{0x51, 02, {0x01, 0x47}},
@@ -1053,14 +1079,15 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 	if (bl_level >= 0) {
 		bl_tb[0] = (bl_level >> 8) & 0xFF;
 		bl_tb[1] = bl_level & 0xFF;
-		/* B134: cost_alpha_set[326] == 0x3ff; never leave 0x63=0 at
-		 * bl_level >= normal_max_bl (alpha scales 0x51=327 back to the
-		 * requested brightness only below normal_max_bl). */
-		alpha_idx = bl_level < normal_max_bl ? bl_level : normal_max_bl;
-		alpha_buf[0] = (cost_alpha_set[alpha_idx] >> 8) & 0xff;
-		alpha_buf[1] = cost_alpha_set[alpha_idx] & 0xff;
-		pr_info("[%d] alpha_buf[0] = %02hhx, alpha_buf[1] = %02hhx\n",
-					type, alpha_buf[0],  alpha_buf[1]);
+		/* B137: alpha only for the <=326 normal table (cost_alpha_set[326]
+		 * == 0x3ff); >326 goes through lhbm_enter_*_max with alpha 0x3ff. */
+		if (bl_level <= normal_max_bl) {
+			alpha_idx = bl_level;
+			alpha_buf[0] = (cost_alpha_set[alpha_idx] >> 8) & 0xff;
+			alpha_buf[1] = cost_alpha_set[alpha_idx] & 0xff;
+			pr_info("[%d] alpha_buf[0] = %02hhx, alpha_buf[1] = %02hhx\n",
+						type, alpha_buf[0],  alpha_buf[1]);
+		}
 	} else {
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 start */
 		pr_err("The backlight level wrong!\n");
@@ -1070,41 +1097,18 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 start */
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 start */
 /* N6 code for HQ-305059 by zhengjie at 2023/11/6 start */
-	/* B134: above normal_max_bl the table's fixed 0x51=0x0147 (327) is wrong:
-	 * 0x63 is saturated at 0x3ff there, so 0x51 itself carries the brightness.
-	 * Rewrite the table's 0x51 entry to the current bl_level (same value the
-	 * DDIC already has) so LHBM ON/OFF no longer dims/brightens the panel. */
+	/* B137: normal tables keep the fixed 0x51=0x0147; high brightness uses
+	 * lhbm_write_backlight() + lhbm_enter_*_max in panel_set_lhbm_fod(). */
 	switch (type) {
 	case TYPE_WHITE_1200:
-		if (bl_level > normal_max_bl) {
-			local_hbm_normal_white_1200nit[0].para_list[0] = bl_tb[0];
-			local_hbm_normal_white_1200nit[0].para_list[1] = bl_tb[1];
-		} else {
-			local_hbm_normal_white_1200nit[0].para_list[0] = 0x01;
-			local_hbm_normal_white_1200nit[0].para_list[1] = 0x47;
-		}
 		local_hbm_normal_white_1200nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_white_1200nit[3].para_list[1] = alpha_buf[1];
 		break;
 	case TYPE_WHITE_200:
-		if (bl_level > normal_max_bl) {
-			local_hbm_normal_white_200nit[0].para_list[0] = bl_tb[0];
-			local_hbm_normal_white_200nit[0].para_list[1] = bl_tb[1];
-		} else {
-			local_hbm_normal_white_200nit[0].para_list[0] = 0x01;
-			local_hbm_normal_white_200nit[0].para_list[1] = 0x47;
-		}
 		local_hbm_normal_white_200nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_white_200nit[3].para_list[1] = alpha_buf[1];
 		break;
 	case TYPE_GREEN_500:
-		if (bl_level > normal_max_bl) {
-			local_hbm_normal_green_500nit[0].para_list[0] = bl_tb[0];
-			local_hbm_normal_green_500nit[0].para_list[1] = bl_tb[1];
-		} else {
-			local_hbm_normal_green_500nit[0].para_list[0] = 0x01;
-			local_hbm_normal_green_500nit[0].para_list[1] = 0x47;
-		}
 		local_hbm_normal_green_500nit[3].para_list[0] = alpha_buf[0];
 		local_hbm_normal_green_500nit[3].para_list[1] = alpha_buf[1];
 		break;
@@ -1126,6 +1130,18 @@ static int mi_disp_panel_update_lhbm_reg(struct mtk_dsi * dsi, enum lhbm_cmd_typ
 /* N6 code for HQ-309997 by zhangyundan at 2023/08/03 start */
 /* N6 code for HQ-308402 by zhangyundan at 2023/08/08 start */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 start */
+/* B137: set 0x51 (global brightness) as its own DSI command, as backlight
+ * does, so the high-brightness lhbm_enter_*_max table below does not have to
+ * carry it; needed because on doze wake LHBM may run before set_backlight. */
+static void lhbm_write_backlight(int bl_level)
+{
+	struct LCM_setting_table bl_cmd = {
+		0x51, 02, {0x00, 0x00},
+	};
+	bl_cmd.para_list[0] = (bl_level >> 8) & 0xff;
+	bl_cmd.para_list[1] = bl_level & 0xff;
+	panel_ddic_send_cmd(&bl_cmd, 1, true);
+}
 static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_state)
 {
 	struct lcm *ctx = NULL;
@@ -1208,10 +1224,14 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
 		mutex_lock(&ctx->lhbm_lock);
-		/* B115: always send 0x51 local-HBM enable (the lhbm_enter_1200nit_max
-		 * branch at >326 omits it and FOD stays dark) */
-		mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_1200, bl_level);
-		panel_ddic_send_cmd(local_hbm_normal_white_1200nit, ARRAY_SIZE(local_hbm_normal_white_1200nit), true);
+		if (bl_level > normal_max_bl) {
+			/* B137: stock-305 max table + standalone 0x51 */
+			lhbm_write_backlight(bl_level);
+			panel_ddic_send_cmd(lhbm_enter_1200nit_max, ARRAY_SIZE(lhbm_enter_1200nit_max), true);
+		} else {
+			mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_1200, bl_level);
+			panel_ddic_send_cmd(local_hbm_normal_white_1200nit, ARRAY_SIZE(local_hbm_normal_white_1200nit), true);
+		}
 		mutex_unlock(&ctx->lhbm_lock);
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
 		mi_cfg->lhbm_en = true;
@@ -1226,9 +1246,13 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
 		mutex_lock(&ctx->lhbm_lock);
-		/* B115: always use the 0x51 local-HBM path */
-		mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_200, bl_level);
-		panel_ddic_send_cmd(local_hbm_normal_white_200nit, ARRAY_SIZE(local_hbm_normal_white_200nit), true);
+		if (bl_level > normal_max_bl) {
+			lhbm_write_backlight(bl_level);
+			panel_ddic_send_cmd(lhbm_enter_200nit_max, ARRAY_SIZE(lhbm_enter_200nit_max), true);
+		} else {
+			mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_200, bl_level);
+			panel_ddic_send_cmd(local_hbm_normal_white_200nit, ARRAY_SIZE(local_hbm_normal_white_200nit), true);
+		}
 		mutex_unlock(&ctx->lhbm_lock);
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
 		mi_cfg->lhbm_en = true;
@@ -1240,9 +1264,13 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
 		mutex_lock(&ctx->lhbm_lock);
-		/* B115: always use the 0x51 local-HBM path */
-		mi_disp_panel_update_lhbm_reg(dsi, TYPE_GREEN_500, bl_level);
-		panel_ddic_send_cmd(local_hbm_normal_green_500nit, ARRAY_SIZE(local_hbm_normal_green_500nit), true);
+		if (bl_level > normal_max_bl) {
+			lhbm_write_backlight(bl_level);
+			panel_ddic_send_cmd(lhbm_enter_g500nit_max, ARRAY_SIZE(lhbm_enter_g500nit_max), true);
+		} else {
+			mi_disp_panel_update_lhbm_reg(dsi, TYPE_GREEN_500, bl_level);
+			panel_ddic_send_cmd(local_hbm_normal_green_500nit, ARRAY_SIZE(local_hbm_normal_green_500nit), true);
+		}
 		mutex_unlock(&ctx->lhbm_lock);
 		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
 		mi_cfg->lhbm_en = true;
