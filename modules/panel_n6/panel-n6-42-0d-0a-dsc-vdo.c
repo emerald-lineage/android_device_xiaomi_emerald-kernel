@@ -1484,11 +1484,12 @@ static struct mtk_panel_params ext_params_mode_3 = {
 	.lcm_esd_check_table[0] = {
 		.cmd = 0x0a,
 		.count = 1,
-		/* emerald: in 30 Hz DDIC mode (0x6c=01 + 0x6d/0x39) 0x0a reads 0xdc,
-		 * not 0x9c like 60/90/120: with 0x9c ESD check fails every ~4 s and
-		 * recovery (lcm_panel_init + 0x51=0x3ff) blinks and leaves screen dark.
+		/* emerald v10: in 30 Hz DDIC mode 0x0a reads either 0x9c (after
+		 * lcm_panel_init) or 0xdc (right after the dfps transition with
+		 * 0x39=00); mask bit 0x40 so both pass ESD compare.
 		 */
-		.para_list[0] = 0xdc,
+		.para_list[0] = 0x9c,
+		.mask_list[0] = 0xbf,
 	},
 	.is_cphy = 0,
 	.lcm_color_mode = MTK_DRM_COLOR_MODE_DISPLAY_P3,
