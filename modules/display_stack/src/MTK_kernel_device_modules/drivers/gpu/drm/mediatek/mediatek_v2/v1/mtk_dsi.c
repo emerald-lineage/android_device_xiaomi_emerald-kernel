@@ -12745,6 +12745,9 @@ void mtk_dsi_send_switch_cmd(struct mtk_dsi *dsi,
 #endif
 /* O6 code for HQ-392892 by p-zhangyundan at 2024/07/29 end */
 
+/* emerald: last HAL backlight level (DSI_SET_BL), for re-sending 0x51 on fps switch */
+static unsigned int emerald_last_bl_level;
+
 /* emerald: send DFPS DDIC command (dfps_cmd_table: 0x6c у n6-42, 0x2f у n6-41) while VDO runs via VM_VFP cmd */
 static void mtk_dsi_send_switch_cmd_vdo(struct mtk_dsi *dsi,
 			struct cmdq_pkt *handle,
@@ -14328,6 +14331,23 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		mtk_dsi_porch_setting(comp, handle, DSI_VFP, dsi->vfp);
 		mtk_dsi_send_switch_cmd(dsi, handle, mtk_crtc, src_mode,
 					drm_mode_vrefresh(&adjusted_mode));
+		/* emerald: re-send current backlight on 30<->other switch so the panel's
+		 * per-fps DBV scale is applied/removed together with the DDIC mode switch
+		 */
+		{
+			unsigned int src_fps = drm_mode_vrefresh(&mtk_crtc->avail_modes[src_mode]);
+			unsigned int dst_fps = drm_mode_vrefresh(&adjusted_mode);
+			unsigned int bl = emerald_last_bl_level;
+
+			pr_info("emerald: re-send bl on fps %u->%u, bl=%u\n", src_fps, dst_fps, bl);
+			if (bl && (src_fps == 30 || dst_fps == 30 || src_fps == 120 || dst_fps == 120) &&
+			    src_fps >= 30 && src_fps <= 120 &&
+			    dst_fps >= 30 && dst_fps <= 120 &&
+			    dsi->ext && dsi->ext->funcs &&
+			    dsi->ext->funcs->set_backlight_cmdq)
+				dsi->ext->funcs->set_backlight_cmdq(dsi,
+					mipi_dsi_dcs_write_gce, handle, bl);
+		}
 		/*1.3 send cmd: start vdo mode*/
 		mtk_dsi_start_vdo_mode(comp, handle, __LINE__);
 		/*clear EOF
@@ -14436,13 +14456,14 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		 * DBV compensation is applied/removed together with the DDIC mode switch
 		 */
 		{
-			unsigned int src_fps = drm_mode_vrefresh(&old_state->mode);
+			unsigned int src_fps = drm_mode_vrefresh(&mtk_crtc->avail_modes[src_mode]);
 			unsigned int dst_fps = drm_mode_vrefresh(&adjusted_mode);
-			unsigned int bl = (unsigned int)mtk_get_cur_backlight(&mtk_crtc->base);
+			unsigned int bl = emerald_last_bl_level;
 
-			if (bl && (src_fps == 120 || dst_fps == 120) &&
-			    src_fps >= 60 && src_fps <= 120 &&
-			    dst_fps >= 60 && dst_fps <= 120 &&
+			pr_info("emerald: re-send bl on fps %u->%u, bl=%u\n", src_fps, dst_fps, bl);
+			if (bl && (src_fps == 30 || dst_fps == 30 || src_fps == 120 || dst_fps == 120) &&
+			    src_fps >= 30 && src_fps <= 120 &&
+			    dst_fps >= 30 && dst_fps <= 120 &&
 			    dsi->ext && dsi->ext->funcs &&
 			    dsi->ext->funcs->set_backlight_cmdq)
 				dsi->ext->funcs->set_backlight_cmdq(dsi,
@@ -15340,6 +15361,7 @@ static int mtk_dsi_io_cmd(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle,
 			panel_ext->funcs->set_backlight_cmdq(dsi,
 					mipi_dsi_dcs_write_gce,
 					handle, *(int *)params);
+			emerald_last_bl_level = *(int *)params;
 #ifdef CONFIG_MI_DISP
 		mi_disp_feature_event_notify_by_type(mi_get_disp_id("primary"), MI_DISP_EVENT_51_BRIGHTNESS, sizeof(*(int *)params), *(int *)params);
 #endif

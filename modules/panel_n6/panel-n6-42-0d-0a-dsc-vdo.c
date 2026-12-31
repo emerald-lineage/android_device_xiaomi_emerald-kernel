@@ -273,7 +273,6 @@ static struct LCM_setting_table lcm_aod_lbm[] = {
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 start */
 static struct LCM_setting_table lcm_aod_off[] = {
 	{0x38, 01, {0x00}},
-	{0x6c, 01, {0x02}},
 };
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
@@ -585,10 +584,10 @@ static int lcm_enable(struct drm_panel *panel)
 #define MODE_2_DATA_RATE DATA_RATE
 
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-//#define MODE_3_FPS 30
-//#define MODE_3_VFP 20
-//#define MODE_3_HFP 1856
-//#define MODE_3_DATA_RATE DATA_RATE
+#define MODE_3_FPS 30
+#define MODE_3_VFP 20
+#define MODE_3_HFP 1856
+#define MODE_3_DATA_RATE DATA_RATE
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 /*N6 code for HQ-304085 by zhengjie at 2023/07/10 end*/
 static u32 fake_heigh = 2400;
@@ -637,18 +636,18 @@ static struct drm_display_mode performance_mode_2 = {
 /*N6 code for HQ-304085 by zhengjie at 2023/07/10 end*/
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 start */
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-//static struct drm_display_mode performance_mode_3 = {
-//	.clock = (FRAME_WIDTH + MODE_3_HFP + HSA + HBP) *
-//		 (FRAME_HEIGHT + MODE_3_VFP + VSA + VBP) * MODE_3_FPS / 1000,
-//	.hdisplay = FRAME_WIDTH,
-//	.hsync_start = FRAME_WIDTH + MODE_3_HFP,
-//	.hsync_end = FRAME_WIDTH + MODE_3_HFP + HSA,
-//	.htotal = FRAME_WIDTH + MODE_3_HFP + HSA + HBP,
-//	.vdisplay = FRAME_HEIGHT,
-//	.vsync_start = FRAME_HEIGHT + MODE_3_VFP,
-//	.vsync_end = FRAME_HEIGHT + MODE_3_VFP + VSA,
-//	.vtotal = FRAME_HEIGHT + MODE_3_VFP + VSA + VBP,
-//};
+static struct drm_display_mode performance_mode_3 = {
+	.clock = (FRAME_WIDTH + MODE_3_HFP + HSA + HBP) *
+		 (FRAME_HEIGHT + MODE_3_VFP + VSA + VBP) * MODE_3_FPS / 1000,
+	.hdisplay = FRAME_WIDTH,
+	.hsync_start = FRAME_WIDTH + MODE_3_HFP,
+	.hsync_end = FRAME_WIDTH + MODE_3_HFP + HSA,
+	.htotal = FRAME_WIDTH + MODE_3_HFP + HSA + HBP,
+	.vdisplay = FRAME_HEIGHT,
+	.vsync_start = FRAME_HEIGHT + MODE_3_VFP,
+	.vsync_end = FRAME_HEIGHT + MODE_3_VFP + VSA,
+	.vtotal = FRAME_HEIGHT + MODE_3_VFP + VSA + VBP,
+};
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
 #if defined(CONFIG_MTK_PANEL_EXT)
@@ -700,6 +699,14 @@ static int lcm_setbacklight_cmdq(void *dsi, dcs_write_gce cb,
 	 */
 	if (bl_level && ctx->dynamic_fps == 120) {
 		bl_level = (bl_level * 1007 + 500) / 1000;
+		if (bl_level > 0xFFF)
+			bl_level = 0xFFF;
+	}
+	/* emerald: n6-42 at 30 Hz (0x6c=01 + 0x6d/0x39) is ~2x dimmer at the
+	 * same DBV; scale 0x51 x2 (clamp 0xFFF) while the panel runs 30 Hz.
+	 */
+	if (bl_level && ctx->dynamic_fps == 30) {
+		bl_level = bl_level * 2;
 		if (bl_level > 0xFFF)
 			bl_level = 0xFFF;
 	}
@@ -811,7 +818,12 @@ static struct mtk_panel_params ext_params = {
 	.dyn_fps = {
 		.switch_en = 1,
 		.vact_timing_fps = 60,
-		.dfps_cmd_table[0] = {0, 2, {0x6c, 0x00}},
+		.cmds_counts_switch_fps = 30,
+		.short_dfps_cmds_counts = 1,
+		.short_dfps_cmds_start_index = 1,
+		.long_dfps_cmds_counts = 2,
+		.dfps_cmd_table[0] = {0, 2, {0x38, 0x00}},
+		.dfps_cmd_table[1] = {0, 2, {0x6c, 0x00}},
 	},
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 end */
 /*N6 code for HQ-312720 by zhengjie at 2023/8/18 end*/
@@ -1179,6 +1191,12 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 			panel_ddic_send_cmd(exit_hbm_to_normal, ARRAY_SIZE(exit_hbm_to_normal), true);
 		}
 	}
+	/* emerald: same x2 DBV scale for 30 Hz in the FOD/LHBM path */
+	if (ctx->dynamic_fps == 30) {
+		bl_level = bl_level * 2;
+		if (bl_level > 0xFFF)
+			bl_level = 0xFFF;
+	}
 	/* N6 code for HQ-340768 by zhangyundan at 2023/10/31 end */
 	pr_info("%s local hbm_state :%d\n", __func__, lhbm_state);
 	switch (lhbm_state) {
@@ -1206,7 +1224,7 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, bl_level);
 			panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
 		} else {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, last_bl_level);
+			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, bl_level);
 			panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
 		}
 		/* N6 code for HQ-355742 by zhangyundan at 2023/12/20 end */
@@ -1359,7 +1377,12 @@ static struct mtk_panel_params ext_params_mode_1 = {
 	.dyn_fps = {
 		.switch_en = 1,
 		.vact_timing_fps = 90,
-		.dfps_cmd_table[0] = {0, 2, {0x6c, 0x01}},
+		.cmds_counts_switch_fps = 30,
+		.short_dfps_cmds_counts = 1,
+		.short_dfps_cmds_start_index = 1,
+		.long_dfps_cmds_counts = 2,
+		.dfps_cmd_table[0] = {0, 2, {0x38, 0x00}},
+		.dfps_cmd_table[1] = {0, 2, {0x6c, 0x01}},
 	},
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
@@ -1437,7 +1460,12 @@ static struct mtk_panel_params ext_params_mode_2 = {
 	.dyn_fps = {
 		.switch_en = 1,
 		.vact_timing_fps = 120,
-		.dfps_cmd_table[0] = {0, 2, {0x6c, 0x02}},
+		.cmds_counts_switch_fps = 30,
+		.short_dfps_cmds_counts = 1,
+		.short_dfps_cmds_start_index = 1,
+		.long_dfps_cmds_counts = 2,
+		.dfps_cmd_table[0] = {0, 2, {0x38, 0x00}},
+		.dfps_cmd_table[1] = {0, 2, {0x6c, 0x02}},
 	},
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
@@ -1447,7 +1475,6 @@ static struct mtk_panel_params ext_params_mode_2 = {
 };
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 start */
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-#if 0
 static struct mtk_panel_params ext_params_mode_3 = {
 	.lcm_index = 0,
 	.pll_clk = DATA_RATE/2,
@@ -1514,13 +1541,16 @@ static struct mtk_panel_params ext_params_mode_3 = {
 	.dyn_fps = {
 		.switch_en = 1,
 		.vact_timing_fps = 30,
-		.dfps_cmd_table[0] = {0, 2, {0x6d, 0x00} },
-		.dfps_cmd_table[1] = {0, 2, {0x39, 0x00} },
+		.short_dfps_cmds_counts = 3,
+		.short_dfps_cmds_start_index = 0,
+		.long_dfps_cmds_counts = 3,
+		.dfps_cmd_table[0] = {0, 2, {0x6c, 0x01} },
+		.dfps_cmd_table[1] = {0, 2, {0x6d, 0x00} },
+		.dfps_cmd_table[2] = {0, 2, {0x39, 0x00} },
 	},
 	.physical_width_um = PHYSICAL_WIDTH,
 	.physical_height_um = PHYSICAL_HEIGHT,
 };
-#endif
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
 static struct drm_display_mode *get_mode_by_id(struct drm_connector *connector,
@@ -1557,15 +1587,13 @@ static int mtk_panel_ext_param_set(struct drm_panel *panel,
 	} else if (drm_mode_vrefresh(m) == MODE_2_FPS){
 		ext->params = &ext_params_mode_2;
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-#if 0
 	} else if (drm_mode_vrefresh(m) == MODE_3_FPS) {
 		if (ctx->doze_brightness == DOZE_BRIGHTNESS_HBM) {
-			ext_params_mode_3.dyn_fps.dfps_cmd_table[0].para_list[1] = 0x00;
+			ext_params_mode_3.dyn_fps.dfps_cmd_table[1].para_list[1] = 0x00;
 		} else if (ctx->doze_brightness == DOZE_BRIGHTNESS_LBM) {
-			ext_params_mode_3.dyn_fps.dfps_cmd_table[0].para_list[1] = 0x02;
+			ext_params_mode_3.dyn_fps.dfps_cmd_table[1].para_list[1] = 0x02;
 		}
 		ext->params = &ext_params_mode_3;
-#endif
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 	} else{
 		ret = 1;
@@ -1813,7 +1841,7 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	struct drm_display_mode *mode_1;
 	struct drm_display_mode *mode_2;
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-//	struct drm_display_mode *mode_3;
+	struct drm_display_mode *mode_3;
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 	pr_info(" %s lcm_get_modes start \n", __func__);
 	if (need_fake_resolution)
@@ -1851,7 +1879,6 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	mode_2->type = DRM_MODE_TYPE_DRIVER;
 	drm_mode_probed_add(connector, mode_2);
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 start */
-#if 0
 	mode_3 = drm_mode_duplicate(connector->dev, &performance_mode_3);
 	if (!mode_3) {
 		dev_err(connector->dev->dev, "failed to add mode %ux%ux@%u\n",
@@ -1862,7 +1889,6 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	drm_mode_set_name(mode_3);
 	mode_3->type = DRM_MODE_TYPE_DRIVER;
 	drm_mode_probed_add(connector, mode_3);
-#endif
 /* N6-V code for BUGN6UPV-61 by zhangkexin at 2024/09/19 end */
 	connector->display_info.width_mm = PHYSICAL_WIDTH / 1000;
 	connector->display_info.height_mm = PHYSICAL_HEIGHT / 1000;
