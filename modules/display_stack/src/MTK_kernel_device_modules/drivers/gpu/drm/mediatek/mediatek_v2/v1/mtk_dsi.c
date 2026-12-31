@@ -14332,7 +14332,9 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		mtk_dsi_send_switch_cmd(dsi, handle, mtk_crtc, src_mode,
 					drm_mode_vrefresh(&adjusted_mode));
 		/* emerald: re-send current backlight on 30<->other switch so the panel's
-		 * per-fps DBV scale is applied/removed together with the DDIC mode switch
+		 * per-fps DBV scale is applied/removed together with the DDIC mode switch.
+		 * VDO is stopped here, so use _dyn (immediate cmd mode) like the switch cmd
+		 * above; _gce (VM_VFP) polls VM_CMD_DONE with no frames and drops the write.
 		 */
 		{
 			unsigned int src_fps = drm_mode_vrefresh(&mtk_crtc->avail_modes[src_mode]);
@@ -14346,7 +14348,7 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 			    dsi->ext && dsi->ext->funcs &&
 			    dsi->ext->funcs->set_backlight_cmdq)
 				dsi->ext->funcs->set_backlight_cmdq(dsi,
-					mipi_dsi_dcs_write_gce, handle, bl);
+					mipi_dsi_dcs_write_gce_dyn, handle, bl);
 		}
 		/*1.3 send cmd: start vdo mode*/
 		mtk_dsi_start_vdo_mode(comp, handle, __LINE__);
