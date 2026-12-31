@@ -221,6 +221,14 @@ static int mi_disp_lhbm_fod_event_notify(struct disp_lhbm_fod *lhbm_fod, int fod
 	if (fod_status == FOD_EVENT_DOWN &&
 		dsi->mi_cfg.lhbm_ui_ready_delay_frame > 0) {
 		refresh_rate = 120;
+		/* emerald v11: at 30 Hz (AOD) 3 frames are ~100 ms, not 25 ms;
+		 * otherwise LHBM_UI_READY fires before the LHBM frame reaches the
+		 * panel and Goodix captures a dark area (errno=1011).
+		 * Keep the proven 25 ms delay for 60/90/120 Hz.
+		 */
+		if (dsi->ext && dsi->ext->params &&
+		    dsi->ext->params->dyn_fps.vact_timing_fps == 30)
+			refresh_rate = 30;
 		if (is_aod_and_panel_initialized(dsi) &&
 				dsi->mi_cfg.lhbm_ui_ready_delay_frame_aod)
 			ui_ready_delay_frame = dsi->mi_cfg.lhbm_ui_ready_delay_frame_aod;

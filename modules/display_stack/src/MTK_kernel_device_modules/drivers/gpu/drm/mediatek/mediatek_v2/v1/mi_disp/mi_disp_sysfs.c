@@ -342,25 +342,20 @@ static ssize_t backlight_store(struct device *device,
 		struct device_attribute *attr, const char *buf, size_t count)
 {
 	int ret = 0;
-	char temp[20] = "";
 	struct disp_display *dd_ptr = to_disp_display(device);
 	unsigned long backlight;
-	unsigned int hight_backlight, low_backlight;
-	char write_mipireg[60]= "00 00 39 01 00 00 00 00 03 51 ";
 	ret = kstrtoul(buf, 0, &backlight);
 	if(ret)
 		return ret;
-	low_backlight = backlight & 0xFF;
-	hight_backlight = (backlight >> 8) & 0xFF;
-	sprintf(temp, "%02X", hight_backlight);
-	strcat(write_mipireg, temp);
-	sprintf(temp, " %02X", low_backlight);
-	strcat(write_mipireg, temp);
 	if (dd_ptr->intf_type == MI_INTF_DSI) {
 #ifdef CONFIG_MI_DISP_LED_I2C_REG_ENABLE
 		ret = mi_dsi_display_led_i2c_setbacklight(dd_ptr->display, backlight);
 #else
-		ret = mi_dsi_display_write_mipi_reg(dd_ptr->display, (char *)write_mipireg);
+		/* emerald v11: go through the panel backlight path (lcm_setbacklight_cmdq)
+		 * instead of a raw 0x51 write, so the 30/120 Hz DBV scaling and the
+		 * lhbm/fod skip rules are applied to this displayfeature clone too.
+		 */
+		ret = mi_dsi_display_set_backlight(dd_ptr->display, backlight);
 #endif
 	} else {
 		DISP_ERROR("Unsupported display(%s intf)\n",

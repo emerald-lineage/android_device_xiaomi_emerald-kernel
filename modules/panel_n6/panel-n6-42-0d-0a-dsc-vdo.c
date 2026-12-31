@@ -273,6 +273,7 @@ static struct LCM_setting_table lcm_aod_lbm[] = {
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 start */
 static struct LCM_setting_table lcm_aod_off[] = {
 	{0x38, 01, {0x00}},
+	{0x6c, 01, {0x02}},
 };
 /* N6 code for HQ-330075 by zhangyundan at 2023/09/19 end */
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
@@ -758,6 +759,8 @@ static struct mtk_panel_params ext_params = {
 		.cmd = 0x0a,
 		.count = 1,
 		.para_list[0] = 0x9c,
+		/* emerald: 0x40 is the DDIC low-power/LFR status bit (0x9c <-> 0xdc) */
+		.mask_list[0] = 0xbf,
 	},
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
 	.is_cphy = 0,
@@ -1192,111 +1195,132 @@ static int panel_set_lhbm_fod(struct mtk_dsi *dsi,  enum local_hbm_state lhbm_st
 			panel_ddic_send_cmd(exit_hbm_to_normal, ARRAY_SIZE(exit_hbm_to_normal), true);
 		}
 	}
-	/* emerald: same x2 DBV scale for 30 Hz in the FOD/LHBM path */
-	if (ctx->dynamic_fps == 30) {
-		bl_level = bl_level * 2;
-		if (bl_level > 0xFFF)
-			bl_level = 0xFFF;
-	}
-	/* N6 code for HQ-340768 by zhangyundan at 2023/10/31 end */
-	pr_info("%s local hbm_state :%d\n", __func__, lhbm_state);
-	switch (lhbm_state) {
-	case LOCAL_HBM_OFF_TO_NORMAL://0
-	case LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT://10
-		pr_info("LOCAL_HBM_NORMAL off\n");
-/* N6 code for HQ-330112 by zhangyundan at 2023/09/29 start */
-		lhbm_flag = false;
-/* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
-		msleep(5);
-		mutex_lock(&ctx->lhbm_lock);
-		mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, bl_level);
-		panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
-		msleep(5);
-		panel_ddic_send_cmd(lhbm_exit_code, ARRAY_SIZE(lhbm_exit_code),  true);
-		mutex_unlock(&ctx->lhbm_lock);
-		mi_cfg->lhbm_en = false;
-		break;
-	case LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT_RESTORE://11
-		pr_info("LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT_RESTORE\n");
-		lhbm_flag = false;
-		mutex_lock(&ctx->lhbm_lock);
-		/* N6 code for HQ-355742 by zhangyundan at 2023/12/20 start */
-		if ((ctx->doze_brightness == DOZE_BRIGHTNESS_LBM) || (ctx->doze_brightness == DOZE_BRIGHTNESS_HBM)) {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, bl_level);
-			panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
-		} else {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, bl_level);
-			panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
+	/* emerald v11: raw_bl drives the <=326 / >326 branch and cost_alpha_set[],
+	 * panel_bl is the value actually written to 0x51.  At 30 Hz DDIC is ~2x
+	 * dimmer, so UI/lockscreen DBV is scaled x2; the fixed vendor AOD doze
+	 * levels (22/258) are used as-is.  Dividing them fixed FOD: 258 used to
+	 * become 516 and fell into the wrong lhbm_enter_*_max table.
+	 */
+	{
+		bool doze_fixed = (ctx->doze_brightness == DOZE_BRIGHTNESS_LBM ||
+				   ctx->doze_brightness == DOZE_BRIGHTNESS_HBM);
+		int raw_bl = bl_level;
+		int panel_bl = bl_level;
+		int normal_tbl_bl = 0x147;
+
+		if (ctx->dynamic_fps == 30 && !doze_fixed) {
+			panel_bl = raw_bl * 2;
+			if (panel_bl > 0xFFF)
+				panel_bl = 0xFFF;
+			normal_tbl_bl = 0x147 * 2;
 		}
-		/* N6 code for HQ-355742 by zhangyundan at 2023/12/20 end */
-		msleep(5);
-		panel_ddic_send_cmd(lhbm_exit_code, ARRAY_SIZE(lhbm_exit_code),  true);
-		mutex_unlock(&ctx->lhbm_lock);
-		mi_cfg->lhbm_en = false;
-		break;
+		/* N6 code for HQ-340768 by zhangyundan at 2023/10/31 end */
+		pr_info("%s local hbm_state :%d raw_bl=%d panel_bl=%d doze_fixed=%d\n",
+			__func__, lhbm_state, raw_bl, panel_bl, doze_fixed);
+		switch (lhbm_state) {
+		case LOCAL_HBM_OFF_TO_NORMAL://0
+		case LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT://10
+			pr_info("LOCAL_HBM_NORMAL off\n");
+/* N6 code for HQ-330112 by zhangyundan at 2023/09/29 start */
+			lhbm_flag = false;
+/* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
+			msleep(5);
+			mutex_lock(&ctx->lhbm_lock);
+			mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, panel_bl);
+			panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
+			msleep(5);
+			panel_ddic_send_cmd(lhbm_exit_code, ARRAY_SIZE(lhbm_exit_code),  true);
+			mutex_unlock(&ctx->lhbm_lock);
+			mi_cfg->lhbm_en = false;
+			break;
+		case LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT_RESTORE://11
+			pr_info("LOCAL_HBM_OFF_TO_NORMAL_BACKLIGHT_RESTORE\n");
+			lhbm_flag = false;
+			mutex_lock(&ctx->lhbm_lock);
+			/* N6 code for HQ-355742 by zhangyundan at 2023/12/20 start */
+			if ((ctx->doze_brightness == DOZE_BRIGHTNESS_LBM) || (ctx->doze_brightness == DOZE_BRIGHTNESS_HBM)) {
+				mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, panel_bl);
+				panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
+			} else {
+				mi_disp_panel_update_lhbm_reg(dsi, TYPE_LHBM_OFF, panel_bl);
+				panel_ddic_send_cmd(local_hbm_normal_off, ARRAY_SIZE(local_hbm_normal_off),  true);
+			}
+			/* N6 code for HQ-355742 by zhangyundan at 2023/12/20 end */
+			msleep(5);
+			panel_ddic_send_cmd(lhbm_exit_code, ARRAY_SIZE(lhbm_exit_code),  true);
+			mutex_unlock(&ctx->lhbm_lock);
+			mi_cfg->lhbm_en = false;
+			break;
 /* N6 code for HQ-340424 by zhangyundan at 2023/10/26 end */
-	case LOCAL_HBM_HLPM_WHITE_1000NIT://6
-	case LOCAL_HBM_NORMAL_WHITE_1000NIT://1
-		pr_info("LOCAL_HBM_NORMAL_WHITE_1000NIT \n");
+		case LOCAL_HBM_HLPM_WHITE_1000NIT://6
+		case LOCAL_HBM_NORMAL_WHITE_1000NIT://1
+			pr_info("LOCAL_HBM_NORMAL_WHITE_1000NIT \n");
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 start */
-		lhbm_flag = true;
+			lhbm_flag = true;
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
-		mutex_lock(&ctx->lhbm_lock);
-		if (bl_level > normal_max_bl) {
-			/* B137: stock-305 max table + standalone 0x51 */
-			lhbm_write_backlight(bl_level);
-			panel_ddic_send_cmd(lhbm_enter_1200nit_max, ARRAY_SIZE(lhbm_enter_1200nit_max), true);
-		} else {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_1200, bl_level);
-			panel_ddic_send_cmd(local_hbm_normal_white_1200nit, ARRAY_SIZE(local_hbm_normal_white_1200nit), true);
-		}
-		mutex_unlock(&ctx->lhbm_lock);
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
-		mi_cfg->lhbm_en = true;
-		break;
-	/* N6 code for HQ-323965 by zhangyundan at 2023/09/04 start */
-	case LOCAL_HBM_HLPM_WHITE_110NIT://7
-	/* N6 code for HQ-323965 by zhangyundan at 2023/09/04 end */
-	case LOCAL_HBM_NORMAL_WHITE_110NIT://4
-		pr_info("LOCAL_HBM_NORMAL_WHITE_110NIT \n");
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
+			mutex_lock(&ctx->lhbm_lock);
+			if (raw_bl > normal_max_bl) {
+				/* B137: stock-305 max table + standalone 0x51 */
+				lhbm_write_backlight(panel_bl);
+				panel_ddic_send_cmd(lhbm_enter_1200nit_max, ARRAY_SIZE(lhbm_enter_1200nit_max), true);
+			} else {
+				mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_1200, raw_bl);
+				local_hbm_normal_white_1200nit[0].para_list[0] = (normal_tbl_bl >> 8) & 0xff;
+				local_hbm_normal_white_1200nit[0].para_list[1] = normal_tbl_bl & 0xff;
+				panel_ddic_send_cmd(local_hbm_normal_white_1200nit, ARRAY_SIZE(local_hbm_normal_white_1200nit), true);
+			}
+			mutex_unlock(&ctx->lhbm_lock);
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
+			mi_cfg->lhbm_en = true;
+			break;
+		/* N6 code for HQ-323965 by zhangyundan at 2023/09/04 start */
+		case LOCAL_HBM_HLPM_WHITE_110NIT://7
+		/* N6 code for HQ-323965 by zhangyundan at 2023/09/04 end */
+		case LOCAL_HBM_NORMAL_WHITE_110NIT://4
+			pr_info("LOCAL_HBM_NORMAL_WHITE_110NIT \n");
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 start */
-		lhbm_flag = true;
+			lhbm_flag = true;
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
-		mutex_lock(&ctx->lhbm_lock);
-		if (bl_level > normal_max_bl) {
-			lhbm_write_backlight(bl_level);
-			panel_ddic_send_cmd(lhbm_enter_200nit_max, ARRAY_SIZE(lhbm_enter_200nit_max), true);
-		} else {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_200, bl_level);
-			panel_ddic_send_cmd(local_hbm_normal_white_200nit, ARRAY_SIZE(local_hbm_normal_white_200nit), true);
-		}
-		mutex_unlock(&ctx->lhbm_lock);
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
-		mi_cfg->lhbm_en = true;
-		break;
-	case LOCAL_HBM_NORMAL_GREEN_500NIT://5
-		pr_info("LOCAL_HBM_NORMAL_GREEN_500NIT \n");
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
+			mutex_lock(&ctx->lhbm_lock);
+			if (raw_bl > normal_max_bl) {
+				lhbm_write_backlight(panel_bl);
+				panel_ddic_send_cmd(lhbm_enter_200nit_max, ARRAY_SIZE(lhbm_enter_200nit_max), true);
+			} else {
+				mi_disp_panel_update_lhbm_reg(dsi, TYPE_WHITE_200, raw_bl);
+				local_hbm_normal_white_200nit[0].para_list[0] = (normal_tbl_bl >> 8) & 0xff;
+				local_hbm_normal_white_200nit[0].para_list[1] = normal_tbl_bl & 0xff;
+				panel_ddic_send_cmd(local_hbm_normal_white_200nit, ARRAY_SIZE(local_hbm_normal_white_200nit), true);
+			}
+			mutex_unlock(&ctx->lhbm_lock);
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
+			mi_cfg->lhbm_en = true;
+			break;
+		case LOCAL_HBM_NORMAL_GREEN_500NIT://5
+			pr_info("LOCAL_HBM_NORMAL_GREEN_500NIT \n");
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 start */
-		lhbm_flag = true;
+			lhbm_flag = true;
 /* N6 code for HQ-330112 by zhangyundan at 2023/09/29 end */
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
-		mutex_lock(&ctx->lhbm_lock);
-		if (bl_level > normal_max_bl) {
-			lhbm_write_backlight(bl_level);
-			panel_ddic_send_cmd(lhbm_enter_g500nit_max, ARRAY_SIZE(lhbm_enter_g500nit_max), true);
-		} else {
-			mi_disp_panel_update_lhbm_reg(dsi, TYPE_GREEN_500, bl_level);
-			panel_ddic_send_cmd(local_hbm_normal_green_500nit, ARRAY_SIZE(local_hbm_normal_green_500nit), true);
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 start */
+			mutex_lock(&ctx->lhbm_lock);
+			if (raw_bl > normal_max_bl) {
+				lhbm_write_backlight(panel_bl);
+				panel_ddic_send_cmd(lhbm_enter_g500nit_max, ARRAY_SIZE(lhbm_enter_g500nit_max), true);
+			} else {
+				mi_disp_panel_update_lhbm_reg(dsi, TYPE_GREEN_500, raw_bl);
+				local_hbm_normal_green_500nit[0].para_list[0] = (normal_tbl_bl >> 8) & 0xff;
+				local_hbm_normal_green_500nit[0].para_list[1] = normal_tbl_bl & 0xff;
+				panel_ddic_send_cmd(local_hbm_normal_green_500nit, ARRAY_SIZE(local_hbm_normal_green_500nit), true);
+			}
+			mutex_unlock(&ctx->lhbm_lock);
+			/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
+			mi_cfg->lhbm_en = true;
+			break;
+		default:
+			pr_info("invalid local hbm value\n");
+			break;
 		}
-		mutex_unlock(&ctx->lhbm_lock);
-		/* N6 code for HQ-332768 by zhangyundan at 2023/10/10 end */
-		mi_cfg->lhbm_en = true;
-		break;
-	default:
-		pr_info("invalid local hbm value\n");
-		break;
 	}
 /* N6 code for HQ-322798 by zhangyundan at 2023/08/25 end */
 	return 0;
@@ -1317,6 +1341,8 @@ static struct mtk_panel_params ext_params_mode_1 = {
 		.cmd = 0x0a,
 		.count = 1,
 		.para_list[0] = 0x9c,
+		/* emerald: 0x40 is the DDIC low-power/LFR status bit (0x9c <-> 0xdc) */
+		.mask_list[0] = 0xbf,
 	},
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
 	.is_cphy = 0,
@@ -1402,6 +1428,8 @@ static struct mtk_panel_params ext_params_mode_2 = {
 		.cmd = 0x0a,
 		.count = 1,
 		.para_list[0] = 0x9c,
+		/* emerald: 0x40 is the DDIC low-power/LFR status bit (0x9c <-> 0xdc) */
+		.mask_list[0] = 0xbf,
 	},
 /* N6 code for HQ-324749 by zhangyundan at 2023/09/07 end */
 	.is_cphy = 0,

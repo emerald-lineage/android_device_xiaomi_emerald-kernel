@@ -14352,6 +14352,16 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 		}
 		/*1.3 send cmd: start vdo mode*/
 		mtk_dsi_start_vdo_mode(comp, handle, __LINE__);
+#ifdef CONFIG_MI_ESD_SUPPORT
+		/* emerald v11: HFP switch (30<->60) stops/restarts VDO; DDIC emits a
+		 * spurious ESD_FLAG edge on the way out of the 30 Hz LFR mode.
+		 * Clear any pending event and swallow the first edge after the
+		 * switch (same mechanism as right after panel enable).
+		 */
+		atomic_set(&lcm_valid_irq, 1);
+		if (mtk_crtc->esd_ctx)
+			atomic_set(&mtk_crtc->esd_ctx->ext_te_event, 0);
+#endif
 		/*clear EOF
 		 * avoid config continue after we trigger vdo mode
 		 */
