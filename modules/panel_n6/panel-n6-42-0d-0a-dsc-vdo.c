@@ -384,7 +384,8 @@ static void lcm_panel_init(struct lcm *ctx)
 	lcm_dcs_write_seq_static(ctx, 0x59, 0x09);
 	if (ctx->dynamic_fps == 120) {
 		lcm_dcs_write_seq_static(ctx, 0x6c, 0x02);
-	} else if (ctx->dynamic_fps == 90) {
+	} else if (ctx->dynamic_fps == 90 || ctx->dynamic_fps == 30) {
+		/* emerald: 30 Hz uses the same DDIC mode 0x6c=01 as the mode_3 dfps table */
 		lcm_dcs_write_seq_static(ctx, 0x6c, 0x01);
 	} else {
 		lcm_dcs_write_seq_static(ctx, 0x6c, 0x00);
@@ -1483,7 +1484,11 @@ static struct mtk_panel_params ext_params_mode_3 = {
 	.lcm_esd_check_table[0] = {
 		.cmd = 0x0a,
 		.count = 1,
-		.para_list[0] = 0x9c,
+		/* emerald: in 30 Hz DDIC mode (0x6c=01 + 0x6d/0x39) 0x0a reads 0xdc,
+		 * not 0x9c like 60/90/120: with 0x9c ESD check fails every ~4 s and
+		 * recovery (lcm_panel_init + 0x51=0x3ff) blinks and leaves screen dark.
+		 */
+		.para_list[0] = 0xdc,
 	},
 	.is_cphy = 0,
 	.lcm_color_mode = MTK_DRM_COLOR_MODE_DISPLAY_P3,
@@ -1715,8 +1720,26 @@ static int panel_power_down(struct drm_panel *panel)
 static void lcm_esd_restore_backlight(struct mtk_dsi *dsi, struct drm_panel *panel)
 {
 	struct lcm *ctx = panel_to_lcm(panel);
-	lcm_dcs_write_seq_static(ctx, 0x51, 0x03, 0xFF);
-	pr_info("lcm_esd_restore_backlight \n");
+	unsigned int bl = last_bl_level;
+
+	/* emerald: restore the real current brightness (with the same per-fps DBV
+	 * scaling as lcm_setbacklight_cmdq) instead of the fixed 0x3ff
+	 */
+	if (bl && ctx->dynamic_fps == 120) {
+		bl = (bl * 1007 + 500) / 1000;
+		if (bl > 0xFFF)
+			bl = 0xFFF;
+	}
+	if (bl && ctx->dynamic_fps == 30) {
+		bl = bl * 2;
+		if (bl > 0xFFF)
+			bl = 0xFFF;
+	}
+	if (bl)
+		lcm_dcs_write_seq(ctx, 0x51, (bl >> 8) & 0xFF, bl & 0xFF);
+	else
+		lcm_dcs_write_seq_static(ctx, 0x51, 0x03, 0xFF);
+	pr_info("lcm_esd_restore_backlight bl=%u \n", bl);
 }
 #endif
 /*N6 code for HQ-304268 by zhengjie at 2023/8/23 end*/
